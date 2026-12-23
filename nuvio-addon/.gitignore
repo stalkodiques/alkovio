@@ -1,0 +1,16 @@
+config.local.json
+*.settings-session.json
+*.nuvio-session.json
+*.nuvio-session.json.*.tmp
+config.local.json.*.tmp
+*.log
+*.catalog-cache.json
+*.catalog-cache.jsonl
+*.catalog-cache.json.*.tmp
+catalog-cache.json
+catalog-cache.jsonl
+data/
+.env
+.env.*
+!.env.example
+node_modules/

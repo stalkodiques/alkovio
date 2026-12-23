@@ -1,0 +1,71 @@
+{
+  "formatVersion": 1,
+  "upstream": {
+    "repository": "https://github.com/NuvioMedia/NuvioTV",
+    "commit": "d96970ca74498138ffcda781c07507071b1e6dbb",
+    "sourceVersion": "1.2.0-beta.9",
+    "archiveUrl": "https://codeload.github.com/NuvioMedia/NuvioTV/zip/d96970ca74498138ffcda781c07507071b1e6dbb",
+    "archiveSha256": "683aaea302527fc93fa7b3bfb886fddc22be098409bf5903dafc0a05fd39faf5",
+    "license": "GPL-3.0"
+  },
+  "variant": "fullDebug",
+  "applicationId": "fr.alkoscan.nuviotest.tv",
+  "displayName": "Nuvio Alkoscan Test TV",
+  "versionSuffix": "-alkoscan-test.1",
+  "files": [
+    {
+      "path": "app/build.gradle.kts",
+      "status": "modified",
+      "baseSha256": "b705c5c1502d659a919d1fc0522dc7a7eab742886a99742a32b396195f917785",
+      "sha256": "e6d68b8dd66db6519ddf2d4b8af36808188593e7a932b5c8f3438104225b2090"
+    },
+    {
+      "path": "app/src/full/AndroidManifest.xml",
+      "status": "modified",
+      "baseSha256": "8a9160c5fb5b0a6a74f4f2ac9293321e5baed543b4e5d7023ed6071cc11ce942",
+      "sha256": "4dc2d4640ac9b3f9f76ab2ed1b6cd32518ab995caac49a71b5423d68a6ea6c9a"
+    },
+    {
+      "path": "app/src/full/res/values/alkoscan_identity.xml",
+      "status": "added",
+      "baseSha256": null,
+      "sha256": "b9d2885ccbc39be587571e3c6bf2972ba5eb0e9987ee8f2abcc55d326bfd921c"
+    },
+    {
+      "path": "app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt",
+      "status": "added",
+      "baseSha256": null,
+      "sha256": "70dbf05fb538a8856238f3b59e9a96390d6410b1d997642e9b63bed1dd7be1e0"
+    },
+    {
+      "path": "app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt",
+      "status": "modified",
+      "baseSha256": "48f4ba3e589119cc7a9a3e4bfdb2156239167db8ac52d1ae6b304d575266f7af",
+      "sha256": "38b5c90e6cff8b48f024f86bb5351a16dbc46efe2b25f86b0a69a35e911c1ab8"
+    },
+    {
+      "path": "app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt",
+      "status": "modified",
+      "baseSha256": "4bd6e585c7373e4d92badac473208b5ae7b5f8d74e142e978189a17a6e5266ab",
+      "sha256": "f279c5612a1528c1ba866eeae84f5eeae394416681c697ed63a07791d05100e0"
+    },
+    {
+      "path": "app/src/full/java/com/nuvio/tv/core/plugin/PluginRuntime.kt",
+      "status": "modified",
+      "baseSha256": "038e5435a1523f685482c55d81a2c152e2706a7051a3d703aa9867f6a1d9b278",
+      "sha256": "fad25ea65937ce1d8635dda79c3ab728936917e1dcd8a2ba328c058a25a200a3"
+    },
+    {
+      "path": "app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt",
+      "status": "added",
+      "baseSha256": null,
+      "sha256": "836c1a74eada0a583b39aa9188c7835a003c5402f1c0da2aeab4b7ea78640fb0"
+    },
+    {
+      "path": "app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt",
+      "status": "added",
+      "baseSha256": null,
+      "sha256": "1d5f314b79e38e2a3fd35ab3073c651eadcab09bbaf768a0a00bcc8c9dd7ee62"
+    }
+  ]
+}

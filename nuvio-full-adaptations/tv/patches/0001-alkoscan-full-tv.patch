@@ -1,0 +1,936 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -187,8 +187,10 @@
+     productFlavors {
+         create("full") {
+             dimension = "distribution"
++            applicationId = "fr.alkoscan.nuviotest.tv"
++            versionNameSuffix = "-alkoscan-test.1"
+             buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "true")
+-            buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "true")
++            buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "false")
+             buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "true")
+             buildConfigField("boolean", "FEATURE_EXTERNAL_TRAILERS_ENABLED", "true")
+             buildConfigField("boolean", "FEATURE_EXTERNAL_PLAYBACK_KEEP_ALIVE_ENABLED", "true")
+@@ -368,7 +370,22 @@
+ androidComponents {
+     onVariants(selector().withBuildType("debug")) { variant ->
+         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
+-        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuviodebug.com")
++        variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "fr.alkoscan.nuviotest.tv")
++        if (!isPlaystore) {
++            // A private test build must not require the official release signing key.
++            variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
++            // Supply official public client configuration at build time without
++            // committing it or writing it into the distributed development package.
++            listOf("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_FALLBACK_URL").forEach { field ->
++                val propertyName = "NUVIO_$field"
++                val value = providers.environmentVariable(propertyName)
++                    .orElse(providers.gradleProperty(propertyName))
++                    .getOrElse(resolveProperty(devProperties, localProperties, propertyName))
++                requireNotNull(variant.buildConfigFields).put(field, com.android.build.api.variant.BuildConfigField(
++                    "String", buildConfigString(value), "Private Full test build configuration"
++                ))
++            }
++        }
+     }
+     // Only the full flavor ships the in-app updater.
+     onVariants(selector().withFlavor("distribution" to "full")) { variant ->
+diff --git a/app/src/full/AndroidManifest.xml b/app/src/full/AndroidManifest.xml
+--- a/app/src/full/AndroidManifest.xml
++++ b/app/src/full/AndroidManifest.xml
+@@ -1,25 +1,12 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+-
+-    <!-- Lets the in-app updater install its own updates without a confirmation screen on Android 12+. -->
+-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+-
+-    <application>
+-        <service
+-            android:name=".updater.UpdateJobService"
+-            android:exported="false"
+-            android:permission="android.permission.BIND_JOB_SERVICE" />
+-
+-        <receiver
+-            android:name=".updater.UpdateInstallResultReceiver"
+-            android:exported="false" />
+-
+-        <receiver
+-            android:name=".updater.UpdateRelaunchReceiver"
+-            android:exported="false">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+-            </intent-filter>
+-        </receiver>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:tools="http://schemas.android.com/tools">
++    <application android:label="@string/alkoscan_app_name" tools:replace="android:label">
++        <activity android:name="com.nuvio.tv.launcher.AppIconDefault" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
++        <activity android:name="com.nuvio.tv.launcher.AppIconArcticBlue" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
++        <activity android:name="com.nuvio.tv.launcher.AppIconEmerald" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
++        <activity android:name="com.nuvio.tv.launcher.AppIconRoseGold" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
++        <activity android:name="com.nuvio.tv.launcher.AppIconCopper" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
++        <activity android:name="com.nuvio.tv.launcher.AppIconGraphite" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+     </application>
+ </manifest>
+diff --git a/app/src/full/res/values/alkoscan_identity.xml b/app/src/full/res/values/alkoscan_identity.xml
+new file mode 100644
+--- /dev/null
++++ b/app/src/full/res/values/alkoscan_identity.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="alkoscan_app_name" translatable="false">Nuvio Alkoscan Test TV</string>
++</resources>
+diff --git a/app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt b/app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt
+@@ -0,0 +1,191 @@
++package com.nuvio.tv.core.plugin
++
++import android.util.AtomicFile
++import com.google.gson.JsonArray
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++import java.io.ByteArrayOutputStream
++import java.io.File
++import java.net.URI
++import java.nio.ByteBuffer
++import java.nio.charset.CodingErrorAction
++import java.security.MessageDigest
++import java.util.concurrent.ConcurrentHashMap
++
++/** Experimental Alkoscan Full integration. The repository fragment is private
++ * account configuration; it is deliberately excluded from every HTTP request.
++ */
++object AlkoscanPluginUrls {
++    const val PROVIDER_ID = "alkoscan"
++    const val MAX_PROFILE_BYTES = 16_384
++    const val MAX_CACHE_BYTES = 64_000_000
++    const val DEFAULT_FETCH_BYTES = 1024 * 1024
++    const val RAW_PASTE_FETCH_BYTES = 10_000_000
++    const val API_PASTE_FETCH_BYTES = 64_000_000
++
++    fun withoutFragment(value: String): String = value.substringBefore('#')
++
++    fun canonicalManifest(value: String): String {
++        val base = withoutFragment(value).trimEnd('/')
++        val fragment = value.indexOf('#').let { if (it >= 0) value.substring(it) else "" }
++        return (if (base.endsWith("/manifest.json", ignoreCase = true)) base else "$base/manifest.json") + fragment
++    }
++
++    fun isProvider(scraperId: String): Boolean = scraperId.substringAfter(':') == PROVIDER_ID
++
++    fun sameProfileRepository(first: String, second: String): Boolean =
++        AlkoscanPluginProfile.parse(first) != null && AlkoscanPluginProfile.parse(second) != null &&
++            withoutFragment(canonicalManifest(first)).equals(withoutFragment(canonicalManifest(second)), ignoreCase = true)
++
++    /** Larger bodies are restricted to the known Paste service, including the
++     * final URL after redirects. AllDebrid and unrelated providers keep 1 MiB.
++     */
++    fun fetchLimit(value: String): Int = try {
++        val uri = URI(withoutFragment(value))
++        if (uri.scheme != "https" || uri.host != "paste.lesalkodiques.com" ||
++            uri.port != -1 || uri.rawUserInfo != null) DEFAULT_FETCH_BYTES
++        else when {
++            uri.path == "/api.php" -> API_PASTE_FETCH_BYTES
++            Regex("^/raw/[A-Za-z0-9_-]{4,100}$").matches(uri.path ?: "") -> RAW_PASTE_FETCH_BYTES
++            else -> DEFAULT_FETCH_BYTES
++        }
++    } catch (_: Exception) { DEFAULT_FETCH_BYTES }
++}
++
++data class AlkoscanPluginProfile private constructor(
++    val json: String,
++    val sourceFingerprint: String,
++) {
++    override fun toString(): String = "AlkoscanPluginProfile(version=1, private=true)"
++    companion object {
++        private val fields = setOf("version", "indexPastes", "pastes", "preferences", "allDebridApiKey", "pasteApiKey", "maxStreams")
++        private val pasteId = Regex("^[A-Za-z0-9_-]{4,100}$")
++
++        private fun validSecret(objectValue: JsonObject, key: String, required: Boolean): Boolean {
++            val value = objectValue.get(key) ?: return !required
++            if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) return false
++            val text = value.asString
++            return text.length <= AlkoscanPluginUrls.MAX_PROFILE_BYTES &&
++                (!required || text.isNotBlank()) && text.none { it.code < 32 || it.code == 127 }
++        }
++
++        private fun normalizedSources(objectValue: JsonObject, key: String, maximum: Int, named: Boolean): JsonArray? {
++            val source = objectValue.get(key) ?: return JsonArray()
++            if (!source.isJsonArray || source.asJsonArray.size() > maximum) return null
++            val result = JsonArray()
++            for (entry in source.asJsonArray) {
++                if (entry.isJsonPrimitive && entry.asJsonPrimitive.isString && pasteId.matches(entry.asString)) result.add(entry.asString)
++                else if (named && entry.isJsonObject) {
++                    val item = entry.asJsonObject
++                    if (item.keySet().any { it != "id" && it != "name" }) return null
++                    val id = item.get("id") ?: return null
++                    if (!id.isJsonPrimitive || !id.asJsonPrimitive.isString || !pasteId.matches(id.asString)) return null
++                    val name = item.get("name")
++                    if (name != null && (!name.isJsonPrimitive || !name.asJsonPrimitive.isString ||
++                                name.asString.length > 200 || name.asString.any { it.code < 32 || it.code == 127 })) return null
++                    result.add(JsonObject().apply { addProperty("id", id.asString); addProperty("name", name?.asString ?: "") })
++                } else return null
++            }
++            return result
++        }
++
++        fun parse(repositoryUrl: String): AlkoscanPluginProfile? = try {
++            val fragment = repositoryUrl.substringAfter('#', "")
++            if (!fragment.startsWith("alkoscan=")) null else {
++                val hex = fragment.removePrefix("alkoscan=")
++                require(hex.isNotEmpty() && hex.length <= AlkoscanPluginUrls.MAX_PROFILE_BYTES * 2 &&
++                    hex.length % 2 == 0 && Regex("^[0-9a-f]+$").matches(hex))
++                val bytes = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
++                val source = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
++                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
++                val parsed = JsonParser.parseString(source)
++                require(parsed.isJsonObject)
++                val value = parsed.asJsonObject
++                require(value.keySet().all { it in fields })
++                val version = value.get("version")
++                require(version?.isJsonPrimitive == true && version.asJsonPrimitive.isNumber && version.asDouble == 1.0)
++                require(validSecret(value, "allDebridApiKey", true) && validSecret(value, "pasteApiKey", false))
++                val indexes = normalizedSources(value, "indexPastes", 32, false) ?: error("indexes")
++                val pastes = normalizedSources(value, "pastes", 128, true) ?: error("pastes")
++                require(indexes.size() + pastes.size() > 0)
++                val preferences = value.get("preferences")
++                require(preferences == null || preferences.isJsonObject)
++                val maximum = value.get("maxStreams")
++                require(maximum == null || maximum.isJsonPrimitive && maximum.asJsonPrimitive.isNumber &&
++                    maximum.asDouble.isFinite() && maximum.asDouble % 1.0 == 0.0 && maximum.asDouble in 1.0..200.0)
++                val canonical = JsonObject().apply {
++                    addProperty("version", 1)
++                    add("indexPastes", indexes)
++                    add("pastes", pastes)
++                    add("preferences", preferences?.deepCopy() ?: JsonObject())
++                    addProperty("allDebridApiKey", value.get("allDebridApiKey").asString)
++                    addProperty("pasteApiKey", value.get("pasteApiKey")?.asString ?: "")
++                    addProperty("maxStreams", maximum?.asInt ?: 5)
++                }
++                val sources = JsonObject().apply {
++                    addProperty("version", 1)
++                    add("indexPastes", indexes)
++                    add("pastes", pastes)
++                    addProperty("pasteApiKey", canonical.get("pasteApiKey").asString)
++                }
++                val fingerprint = MessageDigest.getInstance("SHA-256").digest(sources.toString().toByteArray(Charsets.UTF_8))
++                    .joinToString("") { "%02x".format(it.toInt() and 0xff) }
++                AlkoscanPluginProfile(canonical.toString(), fingerprint)
++            }
++        } catch (_: Exception) { null }
++    }
++}
++
++class AlkoscanPrivateCache(private val file: File) {
++    companion object {
++        private val locks = ConcurrentHashMap<String, Any>()
++    }
++    private val lock = locks.getOrPut(file.absolutePath) { Any() }
++
++    fun read(): String? = synchronized(lock) {
++        try {
++            val atomic = AtomicFile(file)
++            atomic.openRead().use { input ->
++                if (input.channel.size() > AlkoscanPluginUrls.MAX_CACHE_BYTES) return@synchronized null
++                val output = ByteArrayOutputStream()
++                val buffer = ByteArray(16 * 1024)
++                var total = 0
++                while (true) {
++                    val length = input.read(buffer)
++                    if (length < 0) break
++                    total += length
++                    if (total > AlkoscanPluginUrls.MAX_CACHE_BYTES) return@synchronized null
++                    output.write(buffer, 0, length)
++                }
++                Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
++                    .decode(ByteBuffer.wrap(output.toByteArray())).toString()
++            }
++        } catch (_: Exception) { null }
++    }
++
++    fun write(value: String): Boolean = synchronized(lock) {
++        // Check UTF-16 length first to avoid allocating a needlessly large byte array.
++        if (value.length > AlkoscanPluginUrls.MAX_CACHE_BYTES) return@synchronized false
++        val bytes = value.toByteArray(Charsets.UTF_8)
++        if (bytes.size > AlkoscanPluginUrls.MAX_CACHE_BYTES) return@synchronized false
++        val atomic = AtomicFile(file)
++        var stream: java.io.FileOutputStream? = null
++        try {
++            if (file.parentFile?.let { it.isDirectory || it.mkdirs() } != true) return@synchronized false
++            stream = atomic.startWrite()
++            stream.write(bytes)
++            atomic.finishWrite(stream)
++            stream = null
++            file.setReadable(false, false); file.setReadable(true, true)
++            file.setWritable(false, false); file.setWritable(true, true)
++            true
++        } catch (_: Exception) {
++            stream?.let { atomic.failWrite(it) }
++            false
++        }
++    }
++}
++
++data class AlkoscanPluginContext(val profile: AlkoscanPluginProfile, val cache: AlkoscanPrivateCache) {
++    override fun toString(): String = "AlkoscanPluginContext(private=true)"
++}
+diff --git a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt b/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt
+--- a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt
++++ b/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt
+@@ -48,6 +48,24 @@
+         )
+     }
+ 
++    /** Capture once before asynchronous plugin work; never cross active profiles mid-run. */
++    fun executionProfileId(): Int = effectiveProfileId()
++
++    suspend fun repositoryUrlForExecution(repositoryId: String, profileId: Int): String? {
++        val preferences = store(profileId).data.first()
++        return try {
++            preferences[repositoriesKey]?.let { json ->
++                moshi.adapter<List<PluginRepository>>(repoListType).fromJson(json)
++                    ?.firstOrNull { it.id == repositoryId }?.url
++            }
++        } catch (_: Exception) { null }
++    }
++
++    fun alkoscanCacheFile(sourceFingerprint: String, profileId: Int): File {
++        require(profileId in 1..6 && Regex("^[0-9a-f]{64}$").matches(sourceFingerprint))
++        return File(context.filesDir, "alkoscan_cache/p$profileId/$sourceFingerprint.json")
++    }
++
+     private fun store(profileId: Int = effectiveProfileId()) =
+         factory.get(profileId, FEATURE)
+ 
+@@ -96,10 +114,11 @@
+     // Plugin code directory - per-profile
+     val codeDir: File
+         get() {
+-            val pid = effectiveProfileId()
+-            val dirName = if (pid == 1) "plugin_code" else "plugin_code_p${pid}"
+-            return File(context.filesDir, dirName)
+-        }
++            return codeDirForProfile(effectiveProfileId())
++        }
++
++    private fun codeDirForProfile(profileId: Int): File =
++        File(context.filesDir, if (profileId == 1) "plugin_code" else "plugin_code_p$profileId")
+ 
+     private suspend fun ensureCodeDir(): File = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+         codeDir.also { it.mkdirs() }
+@@ -225,9 +244,11 @@
+         }
+     }
+ 
+-    suspend fun getScraperCode(scraperId: String): String? {
++    suspend fun getScraperCode(scraperId: String): String? = getScraperCode(scraperId, effectiveProfileId())
++
++    suspend fun getScraperCode(scraperId: String, profileId: Int): String? {
+         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+-            val file = File(codeDir, "$scraperId.js")
++            val file = File(codeDirForProfile(profileId), "$scraperId.js")
+             if (file.exists()) file.readText() else null
+         }
+     }
+@@ -245,8 +266,10 @@
+     }
+ 
+     // Per-scraper settings
+-    suspend fun getScraperSettings(scraperId: String): Map<String, Any> {
+-        val prefs = store().data.first()
++    suspend fun getScraperSettings(scraperId: String): Map<String, Any> = getScraperSettings(scraperId, effectiveProfileId())
++
++    suspend fun getScraperSettings(scraperId: String, profileId: Int): Map<String, Any> {
++        val prefs = store(profileId).data.first()
+         val allSettings = prefs[scraperSettingsKey]?.let { json ->
+             try {
+                 @Suppress("UNCHECKED_CAST")
+diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt
+--- a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt
++++ b/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt
+@@ -187,12 +187,7 @@
+     }
+ 
+     private fun canonicalizeManifestUrl(url: String): String {
+-        val trimmed = sanitizeScheme(url).trimEnd('/')
+-        return if (trimmed.endsWith(MANIFEST_SUFFIX, ignoreCase = true)) {
+-            trimmed
+-        } else {
+-            "$trimmed$MANIFEST_SUFFIX"
+-        }
++        return AlkoscanPluginUrls.canonicalManifest(sanitizeScheme(url).trimEnd('/'))
+     }
+ 
+     /**
+@@ -202,7 +197,7 @@
+     private fun canonicalizeRepoUrl(url: String): String {
+         val trimmed = sanitizeScheme(url).trimEnd('/')
+         // If URL already ends with a .json file, it's likely an external repo URL — keep as-is
+-        if (trimmed.substringAfterLast("/").endsWith(".json", ignoreCase = true)) {
++        if (AlkoscanPluginUrls.withoutFragment(trimmed).substringAfterLast("/").endsWith(".json", ignoreCase = true)) {
+             return trimmed
+         }
+         // Otherwise canonicalize as NuvioTV manifest
+@@ -335,15 +330,15 @@
+             if (existingRepository != null) {
+                 return@withContext Result.success(existingRepository)
+             }
+-            val filename = sanitizedUrl.substringAfterLast("/")
++            val filename = AlkoscanPluginUrls.withoutFragment(sanitizedUrl).substringAfterLast("/")
+             val isExplicitJsonFile = filename.endsWith(".json", ignoreCase = true)
+                     && !filename.equals("manifest.json", ignoreCase = true)
+ 
+             // If the URL points to a specific .json file (not manifest.json),
+             // try external format first to avoid a wasted 404 on the NuvioTV path.
+             if (isExplicitJsonFile) {
+-                Log.d(TAG, "URL ends in .json — trying external format first: $sanitizedUrl")
+-                val externalResult = externalRepoParser.tryParse(sanitizedUrl)
++                Log.d(TAG, "URL ends in .json — trying external format first: ${AlkoscanPluginUrls.withoutFragment(sanitizedUrl)}")
++                val externalResult = externalRepoParser.tryParse(AlkoscanPluginUrls.withoutFragment(sanitizedUrl))
+                 if (externalResult != null) {
+                     return@withContext addExternalRepository(sanitizedUrl, externalResult)
+                 }
+@@ -351,7 +346,7 @@
+ 
+             // Try NuvioTV format (with canonicalized /manifest.json URL)
+             val canonicalManifestUrl = canonicalizeManifestUrl(sanitizedUrl)
+-            Log.d(TAG, "Trying NuvioTV manifest: $canonicalManifestUrl")
++            Log.d(TAG, "Trying NuvioTV manifest: ${AlkoscanPluginUrls.withoutFragment(canonicalManifestUrl)}")
+ 
+             val manifest = fetchManifest(canonicalManifestUrl)
+             if (manifest != null) {
+@@ -360,8 +355,11 @@
+ 
+             // If we haven't tried external format yet, try it now
+             if (!isExplicitJsonFile) {
+-                Log.d(TAG, "NuvioTV manifest not found, trying external format: $sanitizedUrl")
+-                val externalResult = externalRepoParser.tryParse(sanitizedUrl)
++                if (sanitizedUrl.substringAfter('#', "").startsWith("alkoscan=")) {
++                    return@withContext Result.failure(Exception("Le manifeste Alkoscan est indisponible ou invalide."))
++                }
++                Log.d(TAG, "NuvioTV manifest not found, trying external format: ${AlkoscanPluginUrls.withoutFragment(sanitizedUrl)}")
++                val externalResult = externalRepoParser.tryParse(AlkoscanPluginUrls.withoutFragment(sanitizedUrl))
+                 if (externalResult != null) {
+                     return@withContext addExternalRepository(sanitizedUrl, externalResult)
+                 }
+@@ -388,8 +386,8 @@
+ 
+             when (typeHint) {
+                 RepositoryType.EXTERNAL_DEX -> {
+-                    Log.d(TAG, "addRepositoryWithTypeHint: EXTERNAL_DEX hint, trying external format: $sanitizedUrl")
+-                    val externalResult = externalRepoParser.tryParse(sanitizedUrl)
++                    Log.d(TAG, "addRepositoryWithTypeHint: EXTERNAL_DEX hint, trying external format: ${AlkoscanPluginUrls.withoutFragment(sanitizedUrl)}")
++                    val externalResult = externalRepoParser.tryParse(AlkoscanPluginUrls.withoutFragment(sanitizedUrl))
+                     if (externalResult != null) {
+                         return@withContext addExternalRepository(sanitizedUrl, externalResult)
+                     }
+@@ -397,7 +395,7 @@
+                     Log.w(TAG, "addRepositoryWithTypeHint: EXTERNAL_DEX hint failed, falling back to auto-detect")
+                 }
+                 RepositoryType.NUVIO_JS -> {
+-                    Log.d(TAG, "addRepositoryWithTypeHint: NUVIO_JS hint, trying manifest: $sanitizedUrl")
++                    Log.d(TAG, "addRepositoryWithTypeHint: NUVIO_JS hint, trying manifest: ${AlkoscanPluginUrls.withoutFragment(sanitizedUrl)}")
+                     val canonicalManifestUrl = canonicalizeManifestUrl(sanitizedUrl)
+                     val manifest = fetchManifest(canonicalManifestUrl)
+                     if (manifest != null) {
+@@ -420,11 +418,30 @@
+         canonicalManifestUrl: String,
+         manifest: PluginManifest
+     ): Result<PluginRepository> {
+-        val existingRepo = dataStore.repositories.first()
+-            .find { normalizeUrl(it.url) == normalizeUrl(canonicalManifestUrl) }
++        val repositories = dataStore.repositories.first()
++        val existingRepo = repositories.find { normalizeUrl(it.url) == normalizeUrl(canonicalManifestUrl) }
+         if (existingRepo != null) {
+-            Log.d(TAG, "NuvioTV repository already exists: ${existingRepo.name} (${existingRepo.url})")
++            Log.d(TAG, "NuvioTV repository already exists: ${existingRepo.name} (${AlkoscanPluginUrls.withoutFragment(existingRepo.url)})")
+             return Result.success(existingRepo)
++        }
++
++        val configuredRepo = if (manifest.scrapers.any { it.id == AlkoscanPluginUrls.PROVIDER_ID }) {
++            repositories.firstOrNull { it.type == RepositoryType.NUVIO_JS &&
++                AlkoscanPluginUrls.sameProfileRepository(it.url, canonicalManifestUrl) }
++        } else null
++        if (configuredRepo != null) {
++            // Replace the private profile without introducing another provider or
++            // publishing an intermediate empty repository list to the account.
++            val updatedRepo = configuredRepo.copy(
++                name = manifest.name,
++                url = canonicalManifestUrl,
++                lastUpdated = System.currentTimeMillis(),
++                scraperCount = manifest.scrapers.size
++            )
++            dataStore.updateRepository(updatedRepo)
++            downloadJsScrapers(updatedRepo.id, canonicalManifestUrl, manifest.scrapers)
++            triggerRemoteSync()
++            return Result.success(updatedRepo)
+         }
+ 
+         val repo = PluginRepository(
+@@ -453,7 +470,7 @@
+         val existingRepo = dataStore.repositories.first()
+             .find { normalizeUrl(it.url) == normalizeUrl(repoUrl) }
+         if (existingRepo != null) {
+-            Log.d(TAG, "External repository already exists: ${existingRepo.name} (${existingRepo.url})")
++            Log.d(TAG, "External repository already exists: ${existingRepo.name} (${AlkoscanPluginUrls.withoutFragment(existingRepo.url)})")
+             return Result.success(existingRepo)
+         }
+ 
+@@ -544,7 +561,7 @@
+             initialLocalRepos
+                 .filter { normalizeUrl(it.url) !in remoteUrlSet }
+                 .forEach { repo ->
+-                    Log.d(TAG, "reconcile: removing local repo not in remote: ${repo.name} (${repo.url})")
++                    Log.d(TAG, "reconcile: removing local repo not in remote: ${repo.name} (${AlkoscanPluginUrls.withoutFragment(repo.url)})")
+                     removeRepositoryLocked(repo.id)
+                 }
+         }
+@@ -556,7 +573,7 @@
+                 }
+                 val result = addRepositoryWithTypeHint(remotePlugin.url, typeHint)
+                 if (result.isFailure) {
+-                    Log.e(TAG, "reconcile: failed to add repo ${remotePlugin.url}: ${result.exceptionOrNull()?.message}")
++                    Log.e(TAG, "reconcile: failed to add repo ${AlkoscanPluginUrls.withoutFragment(remotePlugin.url)}")
+                 }
+             }
+         }
+@@ -987,7 +1004,8 @@
+         episode: Int?
+     ): List<LocalScraperResult> {
+         return try {
+-            val code = dataStore.getScraperCode(scraper.id)
++            val executionProfileId = dataStore.executionProfileId()
++            val code = dataStore.getScraperCode(scraper.id, executionProfileId)
+             if (code.isNullOrBlank()) {
+                 Log.w(TAG, "No code found for scraper: ${scraper.name}")
+                 return emptyList()
+@@ -1007,7 +1025,13 @@
+                 // ignore
+             }
+ 
+-            val settings = dataStore.getScraperSettings(scraper.id)
++            val settings = dataStore.getScraperSettings(scraper.id, executionProfileId)
++            val alkoscan = if (AlkoscanPluginUrls.isProvider(scraper.id)) {
++                dataStore.repositoryUrlForExecution(scraper.repositoryId, executionProfileId)
++                    ?.let { AlkoscanPluginProfile.parse(it) }?.let { profile ->
++                        AlkoscanPluginContext(profile, AlkoscanPrivateCache(dataStore.alkoscanCacheFile(profile.sourceFingerprint, executionProfileId)))
++                    }
++            } else null
+             
+             Log.d(TAG, "Executing scraper: ${scraper.name}")
+             val results = withTimeoutOrNull(SCRAPER_TIMEOUT_MS) {
+@@ -1021,7 +1045,8 @@
+                         season = season,
+                         episode = episode,
+                         scraperId = scraper.id,
+-                        scraperSettings = settings
++                        scraperSettings = settings,
++                        alkoscanContext = alkoscan
+                     )
+                 }
+             }
+@@ -1035,7 +1060,8 @@
+             results.map { it.copy(provider = scraper.name) }
+ 
+         } catch (e: Exception) {
+-            Log.e(TAG, "Failed to execute scraper ${scraper.name}: ${e.message}", e)
++            if (AlkoscanPluginUrls.isProvider(scraper.id)) Log.e(TAG, "Alkoscan: recherche locale indisponible.")
++            else Log.e(TAG, "Failed to execute scraper ${scraper.name}: ${e.message}", e)
+             emptyList()
+         }
+     }
+@@ -1123,7 +1149,7 @@
+     private suspend fun fetchManifest(url: String): PluginManifest? = withContext(Dispatchers.IO) {
+         try {
+             val request = Request.Builder()
+-                .url(url)
++                .url(AlkoscanPluginUrls.withoutFragment(url))
+                 .header("User-Agent", pluginUserAgent)
+                 .header("Cache-Control", "no-cache")
+                 .build()
+@@ -1149,7 +1175,7 @@
+         manifestUrl: String,
+         scraperInfos: List<ScraperManifestInfo>
+     ) = withContext(Dispatchers.IO) {
+-        val baseUrl = manifestUrl.substringBeforeLast("/")
++        val baseUrl = AlkoscanPluginUrls.withoutFragment(manifestUrl).substringBeforeLast("/")
+         val manifestScraperIds = scraperInfos.mapTo(HashSet()) { "$repoId:${it.id}" }
+         val existingScrapers = dataStore.scrapers.first().toMutableList()
+         val existingRepoScrapers = existingScrapers.filter { it.repositoryId == repoId }
+@@ -1169,7 +1195,7 @@
+                 
+                 // Check response size before downloading
+                 val headRequest = Request.Builder()
+-                    .url(codeUrl)
++                    .url(AlkoscanPluginUrls.withoutFragment(codeUrl))
+                     .head()
+                     .header("Cache-Control", "no-cache")
+                     .build()
+@@ -1185,7 +1211,7 @@
+                 
+                 // Download code
+                 val codeRequest = Request.Builder()
+-                    .url(codeUrl)
++                    .url(AlkoscanPluginUrls.withoutFragment(codeUrl))
+                     .header("User-Agent", pluginUserAgent)
+                     .header("Cache-Control", "no-cache")
+                     .build()
+@@ -1205,7 +1231,7 @@
+                         code.contains("[Hrefli]", ignoreCase = false)
+                     Log.d(
+                         TAG,
+-                        "Downloaded scraper code: ${info.name}(${info.id}) bytes=${code.toByteArray(Charsets.UTF_8).size} sha256=${sha.take(12)} hrefliLogs=$hasHrefliLogs url=$codeUrl"
++                        "Downloaded scraper code: ${info.name}(${info.id}) bytes=${code.toByteArray(Charsets.UTF_8).size} sha256=${sha.take(12)} hrefliLogs=$hasHrefliLogs url=${AlkoscanPluginUrls.withoutFragment(codeUrl)}"
+                     )
+                 } catch (_: Exception) {
+                     // ignore
+diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginRuntime.kt b/app/src/full/java/com/nuvio/tv/core/plugin/PluginRuntime.kt
+--- a/app/src/full/java/com/nuvio/tv/core/plugin/PluginRuntime.kt
++++ b/app/src/full/java/com/nuvio/tv/core/plugin/PluginRuntime.kt
+@@ -222,9 +222,10 @@
+         season: Int?,
+         episode: Int?,
+         scraperId: String,
+-        scraperSettings: Map<String, Any> = emptyMap()
++        scraperSettings: Map<String, Any> = emptyMap(),
++        alkoscanContext: AlkoscanPluginContext? = null
+     ): List<LocalScraperResult> = withTimeout(PLUGIN_TIMEOUT_MS) {
+-        executePluginInternal(code, tmdbId, mediaType, season, episode, scraperId, scraperSettings)
++        executePluginInternal(code, tmdbId, mediaType, season, episode, scraperId, scraperSettings, alkoscanContext)
+     }
+ 
+     private suspend fun executePluginInternal(
+@@ -234,7 +235,8 @@
+         season: Int?,
+         episode: Int?,
+         scraperId: String,
+-        scraperSettings: Map<String, Any>
++        scraperSettings: Map<String, Any>,
++        alkoscanContext: AlkoscanPluginContext?
+     ): List<LocalScraperResult> {
+         val documentCache = ConcurrentHashMap<String, Document>()
+         val loadedDocIds = java.util.Collections.synchronizedList(mutableListOf<String>())
+@@ -266,23 +268,23 @@
+                 // Define console object - must return null to avoid quickjs conversion issues
+                 define("console") {
+                         function("log") { args ->
+-                            Log.d("Plugin:$scraperId", args.joinToString(" ") { it?.toString() ?: "null" })
++                            Log.d("Plugin:$scraperId", if (alkoscanContext != null) "Alkoscan: événement local." else args.joinToString(" ") { it?.toString() ?: "null" })
+                             null
+                         }
+                         function("error") { args ->
+-                            Log.e("Plugin:$scraperId", args.joinToString(" ") { it?.toString() ?: "null" })
++                            Log.e("Plugin:$scraperId", if (alkoscanContext != null) "Alkoscan: événement local." else args.joinToString(" ") { it?.toString() ?: "null" })
+                             null
+                         }
+                         function("warn") { args ->
+-                            Log.w("Plugin:$scraperId", args.joinToString(" ") { it?.toString() ?: "null" })
++                            Log.w("Plugin:$scraperId", if (alkoscanContext != null) "Alkoscan: événement local." else args.joinToString(" ") { it?.toString() ?: "null" })
+                             null
+                         }
+                         function("info") { args ->
+-                            Log.i("Plugin:$scraperId", args.joinToString(" ") { it?.toString() ?: "null" })
++                            Log.i("Plugin:$scraperId", if (alkoscanContext != null) "Alkoscan: événement local." else args.joinToString(" ") { it?.toString() ?: "null" })
+                             null
+                         }
+                         function("debug") { args ->
+-                            Log.d("Plugin:$scraperId", args.joinToString(" ") { it?.toString() ?: "null" })
++                            Log.d("Plugin:$scraperId", if (alkoscanContext != null) "Alkoscan: événement local." else args.joinToString(" ") { it?.toString() ?: "null" })
+                             null
+                         }
+                     }
+@@ -297,14 +299,15 @@
+                             !it.equals("false", ignoreCase = true)
+                         } ?: true
+                         try {
+-                            performNativeFetch(url, method, headersJson, bodyKind, body, followRedirects, inFlightCalls)
++                            performNativeFetch(url, method, headersJson, bodyKind, body, followRedirects, inFlightCalls, alkoscanContext != null)
+                         } catch (t: Throwable) {
+-                            Log.e(TAG, "Async fetch bridge error for $method $url: ${t.message}")
++                            if (alkoscanContext != null) Log.e(TAG, "Alkoscan: requête indisponible.")
++                            else Log.e(TAG, "Async fetch bridge error for $method $url: ${t.message}")
+                             gson.toJson(
+                                 mapOf(
+                                     "ok" to false,
+                                     "status" to 0,
+-                                    "statusText" to (t.message ?: "Fetch failed"),
++                                    "statusText" to (if (alkoscanContext != null) "Alkoscan request failed" else t.message ?: "Fetch failed"),
+                                     "url" to url,
+                                     "body" to "",
+                                     "bodyBase64" to "",
+@@ -459,6 +462,12 @@
+                 function("__get_scraper_id") { scraperId }
+                 function("__get_scraper_settings") { settingsJson }
+                 function("__get_tmdb_api_key") { BuildConfig.TMDB_API_KEY }
++                function("__get_alkoscan_profile") { alkoscanContext?.profile?.json ?: "null" }
++                function("__alkoscan_cache_read") { alkoscanContext?.cache?.read() }
++                function("__alkoscan_cache_write") { args ->
++                    val value = args.getOrNull(0) as? String
++                    value != null && alkoscanContext?.cache?.write(value) == true
++                }
+ 
+                 val polyfillBytecode = getCompiledPolyfillBytecode(this)
+                 evaluate<Any?>(polyfillBytecode)
+@@ -498,7 +507,8 @@
+             return parseJsonResults(resultJson)
+ 
+         } catch (e: Exception) {
+-            Log.e(TAG, "Plugin execution failed: ${e.message}", e)
++            if (alkoscanContext != null) Log.e(TAG, "Alkoscan: exécution locale interrompue.")
++            else Log.e(TAG, "Plugin execution failed: ${e.message}", e)
+             throw e
+         } finally {
+             cancellationRegistration?.dispose()
+@@ -520,8 +530,20 @@
+         body: String,
+         followRedirects: Boolean,
+         inFlightCalls: MutableSet<Call>
++    ): String = performNativeFetch(url, method, headersJson, bodyKind, body, followRedirects, inFlightCalls, false)
++
++    private fun performNativeFetch(
++        url: String,
++        method: String,
++        headersJson: String,
++        bodyKind: String,
++        body: String,
++        followRedirects: Boolean,
++        inFlightCalls: MutableSet<Call>,
++        alkoscan: Boolean
+     ): String {
+-        Log.d(TAG, "Fetch: $method $url bodyKind=$bodyKind")
++        if (alkoscan) Log.d(TAG, "Alkoscan: requête réseau $method.")
++        else Log.d(TAG, "Fetch: $method $url bodyKind=$bodyKind")
+         return try {
+             val requestBytes = when (bodyKind) {
+                 "base64" -> base64Decode(body)
+@@ -553,7 +575,7 @@
+             }
+ 
+             val requestBuilder = Request.Builder()
+-                .url(url)
++                .url(if (alkoscan) AlkoscanPluginUrls.withoutFragment(url) else url)
+                 .headers(Headers.headersOf(*headers.flatMap { listOf(it.key, it.value) }.toTypedArray()))
+ 
+             when (method.uppercase()) {
+@@ -606,22 +628,27 @@
+                                 else -> stream
+                             }
+                             decodeStream.use {
+-                                readAtMostBytes(it, MAX_FETCH_RESPONSE_BYTES)
++                                val maximum = if (alkoscan) minOf(AlkoscanPluginUrls.fetchLimit(url),
++                                    AlkoscanPluginUrls.fetchLimit(httpResponse.request.url.toString())) else MAX_FETCH_RESPONSE_BYTES
++                                readAtMostBytes(it, maximum)
+                             }
+                         }
+                     } catch (e: Exception) {
+-                        Log.w(TAG, "Failed to read/decode response body for $url: ${e.message}")
++                        if (alkoscan) Log.w(TAG, "Alkoscan: lecture de réponse impossible.")
++                        else Log.w(TAG, "Failed to read/decode response body for $url: ${e.message}")
+                         BoundedReadResult(ByteArray(0), false)
+                     }
+ 
+                     val charset = bodyContentType?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+-                    val responseBody = decodeBodyToSafeString(decodedRead.bytes, charset)
++                    val maximumChars = if (alkoscan) minOf(AlkoscanPluginUrls.fetchLimit(url),
++                        AlkoscanPluginUrls.fetchLimit(httpResponse.request.url.toString())) else MAX_FETCH_BODY_CHARS
++                    val responseBody = decodeBodyToSafeString(decodedRead.bytes, charset, maximumChars)
+                     val responseHeaders = httpResponse.headers.toPluginResponseHeaders()
+ 
+                     val result = mapOf(
+-                        "ok" to httpResponse.isSuccessful,
++                        "ok" to (httpResponse.isSuccessful && (!alkoscan || !decodedRead.truncated)),
+                         "status" to httpResponse.code,
+-                        "statusText" to httpResponse.message,
++                        "statusText" to (if (alkoscan && decodedRead.truncated) "Alkoscan response exceeds the size limit" else httpResponse.message),
+                         "url" to httpResponse.request.url.toString(),
+                         "body" to responseBody,
+                         "bodyBase64" to base64Encode(decodedRead.bytes),
+@@ -629,18 +656,20 @@
+                         "truncated" to decodedRead.truncated
+                     )
+ 
+-                    Log.d(TAG, "Fetch result: ${httpResponse.code} ${httpResponse.message} url=$url bodyLen=${responseBody.length} bodyPreview=${responseBody.take(300)}")
++                    if (alkoscan) Log.d(TAG, "Alkoscan: réponse ${httpResponse.code}, ${decodedRead.bytes.size} octets.")
++                    else Log.d(TAG, "Fetch result: ${httpResponse.code} ${httpResponse.message} url=$url bodyLen=${responseBody.length} bodyPreview=${responseBody.take(300)}")
+                     gson.toJson(result)
+                 }
+             } finally {
+                 inFlightCalls.remove(call)
+             }
+         } catch (e: Exception) {
+-            Log.e(TAG, "Fetch error: ${e.message}")
++            if (alkoscan) Log.e(TAG, "Alkoscan: requête impossible.")
++            else Log.e(TAG, "Fetch error: ${e.message}")
+             gson.toJson(mapOf(
+                 "ok" to false,
+                 "status" to 0,
+-                "statusText" to (e.message ?: "Fetch failed"),
++                "statusText" to (if (alkoscan) "Alkoscan request failed" else e.message ?: "Fetch failed"),
+                 "url" to url,
+                 "body" to "",
+                 "bodyBase64" to "",
+@@ -654,13 +683,13 @@
+         val truncated: Boolean
+     )
+ 
+-    private fun decodeBodyToSafeString(bytes: ByteArray, charset: java.nio.charset.Charset): String {
++    private fun decodeBodyToSafeString(bytes: ByteArray, charset: java.nio.charset.Charset, maximumChars: Int = MAX_FETCH_BODY_CHARS): String {
+         val decoded = try {
+             String(bytes, charset)
+         } catch (e: Exception) {
+             String(bytes, Charsets.UTF_8)
+         }
+-        return truncateString(decoded, MAX_FETCH_BODY_CHARS)
++        return truncateString(decoded, maximumChars)
+     }
+ 
+     private fun readAtMostBytes(stream: InputStream, maxBytes: Int): BoundedReadResult {
+@@ -713,6 +742,14 @@
+             // Global constants (using globalThis to avoid redeclaration errors)
+             globalThis.SCRAPER_ID = __get_scraper_id();
+             globalThis.SCRAPER_SETTINGS = JSON.parse(__get_scraper_settings());
++            globalThis.ALKOSCAN_PROFILE = JSON.parse(__get_alkoscan_profile());
++            if (globalThis.ALKOSCAN_PROFILE) {
++                globalThis.ALKOSCAN_CACHE = {
++                    maxBytes: 64000000,
++                    read: function() { return __alkoscan_cache_read(); },
++                    write: function(value) { return typeof value === 'string' && __alkoscan_cache_write(value); }
++                };
++            }
+             if (typeof TMDB_API_KEY === 'undefined') {
+                 globalThis.TMDB_API_KEY = __get_tmdb_api_key();
+             }
+@@ -801,6 +838,7 @@
+                     ok: parsed.ok,
+                     status: parsed.status,
+                     statusText: parsed.statusText,
++                    truncated: parsed.truncated === true,
+                     url: parsed.url,
+                     headers: {
+                         get: function(name) {
+diff --git a/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt b/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt
+@@ -0,0 +1,81 @@
++package com.nuvio.tv.core.plugin
++
++import com.google.gson.JsonObject
++import com.google.gson.JsonParser
++import org.junit.Assert.*
++import org.junit.Test
++
++class AlkoscanPluginProfileTest {
++    private val base = "https://example.invalid/nuvio/manifest.json"
++    private fun profile(change: JsonObject.() -> Unit = {}): String = JsonObject().apply {
++        addProperty("version", 1)
++        add("indexPastes", JsonParser.parseString("[\"fixture-index\"]"))
++        add("pastes", JsonParser.parseString("[]"))
++        add("preferences", JsonObject())
++        addProperty("allDebridApiKey", "fixture-private-debrid-key")
++        change()
++    }.toString()
++    private fun url(value: String): String = base + "#alkoscan=" + value.toByteArray(Charsets.UTF_8)
++        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
++
++    @Test fun `private configuration survives repository canonicalization but not the HTTP target`() {
++        val privateUrl = url(profile())
++        assertEquals(privateUrl, AlkoscanPluginUrls.canonicalManifest(privateUrl))
++        assertEquals(base, AlkoscanPluginUrls.withoutFragment(privateUrl))
++        val fromDirectory = privateUrl.replace("/manifest.json#", "#")
++        assertEquals(privateUrl, AlkoscanPluginUrls.canonicalManifest(fromDirectory))
++        val decoded = AlkoscanPluginProfile.parse(privateUrl)!!
++        assertEquals(5, JsonParser.parseString(decoded.json).asJsonObject.get("maxStreams").asInt)
++        assertTrue(decoded.json.contains("fixture-private-debrid-key"))
++        assertFalse(decoded.toString().contains("fixture-private-debrid-key"))
++        assertFalse(AlkoscanPluginUrls.withoutFragment(privateUrl).contains("alkoscan="))
++    }
++
++    @Test fun `invalid encoding versions extra session fields and missing access are rejected`() {
++        for (invalid in listOf(
++            base, "$base#alkoscan=0", "$base#alkoscan=zz", "$base#alkoscan=ff",
++            url(profile { addProperty("version", 2) }),
++            url(profile { addProperty("sessionToken", "fixture-session-that-must-not-be-carried") }),
++            url(profile { addProperty("allDebridApiKey", "") }),
++            url(profile { add("indexPastes", JsonParser.parseString("[]")) }),
++            url(profile { addProperty("maxStreams", "5") }),
++            url(profile { addProperty("maxStreams", 201) }),
++            url(profile { add("indexPastes", JsonParser.parseString("[\"../../secret\"]")) }),
++        )) assertNull(AlkoscanPluginProfile.parse(invalid))
++    }
++
++    @Test fun `the profile bound counts UTF8 bytes and does not accept a large secret payload`() {
++        val oversized = profile { add("preferences", JsonObject().apply { addProperty("preferredWords", "é".repeat(9000)) }) }
++        assertTrue(oversized.toByteArray(Charsets.UTF_8).size > AlkoscanPluginUrls.MAX_PROFILE_BYTES)
++        assertNull(AlkoscanPluginProfile.parse(url(oversized)))
++    }
++
++    @Test fun `a changed private profile replaces only its own validated repository`() {
++        val original = url(profile())
++        val changed = url(profile { addProperty("maxStreams", 8) })
++        assertTrue(AlkoscanPluginUrls.sameProfileRepository(original, changed))
++        assertFalse(AlkoscanPluginUrls.sameProfileRepository(base, changed))
++        assertFalse(AlkoscanPluginUrls.sameProfileRepository(original, "$base#alkoscan=invalid"))
++        assertFalse(AlkoscanPluginUrls.sameProfileRepository(original, changed.replace("/nuvio/", "/another/")))
++    }
++
++    @Test fun `catalog identity ignores playback preferences and debrid credentials but follows sources and Paste access`() {
++        fun fingerprint(change: JsonObject.() -> Unit = {}): String = AlkoscanPluginProfile.parse(url(profile(change)))!!.sourceFingerprint
++        val original = fingerprint()
++        assertEquals(original, fingerprint { addProperty("allDebridApiKey", "fixture-replacement-debrid-key"); addProperty("maxStreams", 9); add("preferences", JsonObject().apply { addProperty("displayMode", "direct") })
++        assertNotEquals(original, fingerprint { addProperty("pasteApiKey", "fixture-new-paste-access") })
++        assertNotEquals(original, fingerprint { add("indexPastes", JsonParser.parseString("[\"another-index\"]")) })
++        assertEquals(64, original.length)
++    }
++
++    @Test fun `only the Alkoscan provider and exact Paste destinations receive the larger network budget`() {
++        assertTrue(AlkoscanPluginUrls.isProvider("local-uuid:alkoscan"))
++        assertFalse(AlkoscanPluginUrls.isProvider("local-uuid:alkoscan-other"))
++        assertFalse(AlkoscanPluginUrls.isProvider("local-uuid:other:alkoscan"))
++        assertEquals(10_000_000, AlkoscanPluginUrls.fetchLimit("https://paste.lesalkodiques.com/raw/fixture-paste"))
++        assertEquals(64_000_000, AlkoscanPluginUrls.fetchLimit("https://paste.lesalkodiques.com/api.php"))
++        for (value in listOf("https://api.alldebrid.com/v4/link/unlock", "https://paste.lesalkodiques.com.evil.invalid/api.php", "http://paste.lesalkodiques.com/api.php", "https://name@paste.lesalkodiques.com/api.php", "https://paste.lesalkodiques.com:443/api.php", "https://paste.lesalkodiques.com/other")) {
++            assertEquals(1024 * 1024, AlkoscanPluginUrls.fetchLimit(value))
++        }
++    }
++}
+diff --git a/app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt b/app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt
+new file mode 100644
+--- /dev/null
++++ b/app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt
+@@ -0,0 +1,29 @@
++package com.nuvio.tv.core.plugin
++
++import androidx.test.platform.app.InstrumentationRegistry
++import org.junit.Assert.*
++import org.junit.Test
++import java.io.File
++import java.util.UUID
++
++/** Device-only check of Android AtomicFile, with entirely fictitious data. */
++class AlkoscanPrivateCacheInstrumentedTest {
++    @Test fun privateCacheSurvivesReopeningAndSeparatesProfiles() {
++        val context = InstrumentationRegistry.getInstrumentation().targetContext
++        val root = File(context.cacheDir, "alkoscan-test-${UUID.randomUUID()}")
++        val firstFile = File(root, "p1/source.json")
++        val otherFile = File(root, "p2/source.json")
++        try {
++            val first = AlkoscanPrivateCache(firstFile)
++            assertNull(first.read())
++            assertTrue(first.write("{\"fixture\":1}"))
++            assertEquals("{\"fixture\":1}", AlkoscanPrivateCache(firstFile).read())
++            assertNull(AlkoscanPrivateCache(otherFile).read())
++            assertTrue(first.write("{\"fixture\":2}"))
++            assertEquals("{\"fixture\":2}", first.read())
++        } finally {
++            require(root.canonicalFile.parentFile == context.cacheDir.canonicalFile)
++            root.deleteRecursively()
++        }
++    }
++}

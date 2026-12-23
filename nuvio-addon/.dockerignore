@@ -1,0 +1,22 @@
+# Only runtime sources enter the build context.
+**
+!package.json
+!app.mjs
+!server.mjs
+!cloud.mjs
+!lib/
+!lib/**
+!public/
+!public/**
+
+# Keep these excluded even if a private file is misplaced in an allowed directory.
+**/config.local.json
+**/*.settings-session.json
+**/*.nuvio-session.json
+**/*catalog-cache*.json
+**/*catalog-cache*.jsonl
+**/*.tmp
+**/.env
+**/*.log
+**/node_modules
+**/node_modules/**

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Alkoscan Pastes — Réglages</title>
+  <link rel="stylesheet" href="settings.css">
+  <script src="settings.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Aller aux réglages</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Alkoscan Pastes, accueil des réglages">
+      <span class="brand-symbol" aria-hidden="true">a<span></span></span>
+      <span>alkoscan<span class="brand-product">PASTES</span></span>
+    </a>
+    <span id="connection-badge" class="status-pill"><span class="status-dot"></span>Connexion au service</span>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <p class="sidebar-eyebrow">VOTRE ADDON NUVIO</p>
+      <nav class="navigation" role="tablist" aria-label="Catégories de réglages" aria-orientation="vertical">
+        <button id="tab-sources" class="nav-item active" type="button" role="tab" aria-selected="true" aria-controls="panel-sources" data-tab="sources">Sources</button>
+        <button id="tab-connection" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-connection" tabindex="-1" data-tab="connection">Connexion</button>
+        <button id="tab-display" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-display" tabindex="-1" data-tab="display">Affichage</button>
+        <button id="tab-video" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-video" tabindex="-1" data-tab="video">Vidéo</button>
+        <button id="tab-audio" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-audio" tabindex="-1" data-tab="audio">Audio</button>
+        <button id="tab-languages" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-languages" tabindex="-1" data-tab="languages">Langues</button>
+        <button id="tab-filters" class="nav-item" type="button" role="tab" aria-selected="false" aria-controls="panel-filters" tabindex="-1" data-tab="filters">Filtres</button>
+      </nav>
+      <div class="sidebar-note"><span class="tiny-star" aria-hidden="true">✦</span><p>Votre bibliothèque.<br>Vos préférences.</p></div>
+    </aside>
+
+    <main id="main-content" class="content" tabindex="-1">
+      <div class="page-heading"><div><p class="eyebrow">À VOTRE FAÇON</p><h1>Réglages<span class="heading-dot">.</span></h1><p class="page-intro">Retrouvez vos pastes dans Nuvio, comme vous aimez les regarder.</p></div><span class="version-label">PASTES × NUVIO</span></div>
+
+      <div id="runtime-banner" class="runtime-banner" role="status" aria-live="polite">
+        <span id="runtime-indicator" class="runtime-indicator loading" aria-hidden="true"></span>
+        <div><strong id="runtime-title">Connexion à votre addon…</strong><p id="runtime-message">Chargement des réglages.</p></div>
+        <div class="library-count"><strong id="runtime-titles">—</strong><span>titres</span></div>
+      </div>
+      <div id="load-error" class="load-error" hidden><p>Impossible de charger les réglages.</p><button id="retry-load" class="button secondary" type="button">Réessayer</button></div>
+
+      <form id="settings-form" autocomplete="off">
+        <fieldset id="settings-fields" class="settings-fields" disabled>
+          <section id="panel-sources" class="tab-panel" role="tabpanel" aria-labelledby="tab-sources">
+            <div class="section-heading"><div><p class="eyebrow">BIBLIOTHÈQUE</p><h2>Sources</h2><p>Vos index et vos pastes, réunis dans Nuvio.</p></div><button id="refresh-sources" class="button secondary small" type="button">Actualiser</button></div>
+            <article id="catalog-cache-card" class="card"><h3>Catalogue conservé par l’addon</h3><p class="field-help">Les recherches utilisent la copie téléchargée par le service. Actualisation automatique toutes les 12 heures par défaut.</p><p id="catalog-cache-status" class="field-help" aria-live="polite">La copie sera créée au premier chargement.</p><p id="catalog-cache-dates" class="field-help"></p></article>
+            <article class="card">
+              <div class="card-heading"><span class="card-icon" aria-hidden="true">↳</span><div><h3>Vos pastes</h3><p>Films, séries et toutes leurs versions, au même endroit.</p></div></div>
+              <label class="field-label" for="index-paste">Index Alkoscan <span class="optional">recommandé</span></label>
+              <textarea id="index-paste" name="indexPastes" rows="3" placeholder="Un code ou une URL d’index par ligne" maxlength="12000" spellcheck="false" autocapitalize="off" aria-describedby="index-help"></textarea>
+              <p id="index-help" class="field-help">Ajoutez jusqu’à 32 index, un par ligne. Les pastes partagés sont regroupés sans créer de listes en double.</p>
+              <div class="field-spacer"></div>
+              <label class="field-label" for="pastes">Pastes individuels <span class="optional">facultatif</span></label>
+              <textarea id="pastes" name="pastes" rows="4" placeholder="Un code ou une URL par ligne" spellcheck="false" autocapitalize="off"></textarea>
+              <p class="field-help">Vous pouvez les ajouter en complément de vos index.</p>
+              <details id="local-files-details" class="disclosure"><summary>Utiliser des exports locaux</summary><div class="disclosure-content"><label class="field-label" for="local-files">Fichiers Paste</label><textarea id="local-files" rows="3" placeholder="Un chemin de fichier par ligne" spellcheck="false"></textarea><p class="field-help">Les fichiers doivent contenir un export Paste. Ils restent sur le PC qui héberge l’addon.</p></div></details>
+            </article>
+            <article class="card">
+              <div class="card-heading"><span class="card-icon" aria-hidden="true">✧</span><div><h3>Accès & fiches</h3><p>Deux options pour compléter votre bibliothèque.</p></div></div>
+              <div class="secret-heading"><label class="field-label" for="paste-api-key">Clé AlkoPaste <span class="optional">facultative</span></label><span id="paste-key-status" class="key-status">Aucune clé enregistrée</span></div>
+              <div class="input-action"><input id="paste-api-key" type="password" placeholder="Laisser vide pour conserver la clé actuelle" maxlength="16384" autocomplete="new-password" spellcheck="false"><button id="remove-paste-key" class="button quiet" type="button">Retirer</button></div>
+              <p class="field-help">Sans clé, les pastes doivent être accessibles sans connexion. Ajoutez-la uniquement pour lire les pastes autorisés à votre compte.</p>
+              <div class="divider"></div>
+              <div class="secret-heading"><label class="field-label" for="tmdb-api-key">Clé ou jeton TMDb <span class="optional">facultatif</span></label><span id="tmdb-key-status" class="key-status">Aucune clé enregistrée</span></div>
+              <div class="input-action"><input id="tmdb-api-key" type="password" placeholder="Laisser vide pour conserver la clé actuelle" maxlength="16384" autocomplete="new-password" spellcheck="false"><button id="remove-tmdb-key" class="button quiet" type="button">Retirer</button></div>
+              <p class="field-help">Ajoute les affiches et les résumés. Facultatif : vos sources et les fiches IMDb fonctionnent aussi sans clé TMDb.</p>
+            </article>
+            <details class="card advanced"><summary>Réglages du service <span class="optional">avancé</span></summary><div class="disclosure-content"><div class="form-grid"><div><label class="field-label" for="service-host">Adresse d’écoute</label><input id="service-host" type="text" value="0.0.0.0" maxlength="253" spellcheck="false"></div><div><label class="field-label" for="service-port">Port</label><input id="service-port" type="number" min="1" max="65535" step="1" value="7833"></div></div><label class="field-label" for="public-url">Adresse publique <span class="optional">facultative</span></label><input id="public-url" type="url" placeholder="https://addon.exemple.fr" maxlength="2048" spellcheck="false"><p class="field-help">Laissez vide pour une utilisation sur votre réseau local.</p><div class="form-grid three"><div><label class="field-label" for="refresh-seconds">Actualisation (secondes)</label><input id="refresh-seconds" type="number" min="30" max="86400" step="1"></div><div><label class="field-label" for="page-size">Titres par page</label><input id="page-size" type="number" min="1" max="200" step="1"></div><div><label class="field-label" for="max-streams">Versions maximum</label><input id="max-streams" type="number" min="1" max="200" step="1"></div></div><label class="field-label" for="request-timeout">Délai de réponse (millisecondes)</label><input id="request-timeout" type="number" min="1000" max="60000" step="1000"><p class="field-help">Un changement d’adresse ou de port peut nécessiter un redémarrage du service.</p></div></details>
+          </section>
+
+          <section id="panel-connection" class="tab-panel" role="tabpanel" aria-labelledby="tab-connection" hidden>
+            <div class="section-heading"><div><p class="eyebrow">COMPTES & INSTALLATION</p><h2>Connexions</h2><p>AllDebrid pour la lecture, Nuvio pour retrouver votre addon.</p></div></div>
+            <article class="card debrid-card"><div class="debrid-mark" aria-hidden="true">AD</div><div class="debrid-copy"><span id="debrid-state" class="mini-badge">NON CONNECTÉ</span><h3>Votre compte AllDebrid</h3><p>Autorisez la connexion avec un code. Votre clé n’a pas besoin d’être copiée.</p></div><button id="connect-alldebrid" class="button primary" type="button">Connecter AllDebrid</button><button id="remove-alldebrid-key" class="button quiet" type="button" hidden>Déconnecter</button></article>
+            <details class="card"><summary>J’ai déjà une clé AllDebrid</summary><div class="disclosure-content"><label class="field-label" for="alldebrid-api-key">Clé AllDebrid</label><input id="alldebrid-api-key" type="password" placeholder="Laisser vide pour conserver la connexion actuelle" maxlength="16384" autocomplete="new-password" spellcheck="false"><p class="field-help">Vous pouvez aussi renseigner votre clé manuellement, puis enregistrer les réglages.</p></div></details>
+            <article id="nuvio-card" class="card nuvio-card" data-transient>
+              <div class="account-card-heading"><div class="nuvio-mark" aria-hidden="true">N</div><div class="account-copy"><span id="nuvio-state" class="mini-badge">COMPTE NON LIÉ</span><h3>Votre compte Nuvio</h3><p>Liez votre compte avec un code, puis envoyez l’addon au profil de votre choix.</p></div><button id="connect-nuvio" class="button primary" type="button">Lier mon compte Nuvio</button></div>
+              <div id="nuvio-profile-settings" class="nuvio-profile-settings" hidden>
+                <div class="divider"></div>
+                <div class="nuvio-profile-label"><label class="field-label" for="nuvio-profile">Profil Nuvio</label><button id="refresh-nuvio-profiles" class="button quiet" type="button">Actualiser les profils</button></div><select id="nuvio-profile" aria-describedby="nuvio-profile-help"></select><p id="nuvio-profile-help" class="field-help">L’addon sera ajouté à ce profil.</p>
+                <div id="nuvio-profile-pin-group" class="profile-pin-group" hidden><label class="field-label" for="nuvio-profile-pin">Code PIN du profil</label><input id="nuvio-profile-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" form="nuvio-install-form" autocomplete="one-time-code" placeholder="Les quatre chiffres du PIN"></div>
+                <div class="nuvio-send-summary"><span class="field-label">Adresse choisie</span><strong id="nuvio-target-host">Aucune adresse disponible</strong><p id="nuvio-send-help" class="field-help">Choisissez l’adresse du service ci-dessous.</p></div>
+                <p id="nuvio-draft-note" class="field-help draft-note" hidden>Vos modifications non enregistrées restent en attente. L’envoi utilise les réglages enregistrés.</p>
+                <div class="nuvio-send-actions"><button id="install-nuvio" class="button primary" type="button" disabled>Envoyer maintenant</button><button id="disconnect-nuvio" class="button quiet" type="button">Déconnecter Nuvio</button></div>
+                <p id="nuvio-last-installed" class="field-help">Aucun envoi effectué avec cette connexion.</p>
+                <p id="nuvio-session-note" class="field-help" hidden></p>
+              </div>
+              <p id="nuvio-action-result" class="nuvio-action-result" role="status" aria-live="polite" hidden></p>
+            </article>
+            <article class="card" data-transient><div class="card-heading"><span class="card-icon" aria-hidden="true">↗</span><div><h3>Adresse de votre addon</h3><p>Choisissez l’adresse à envoyer à Nuvio, ou copiez-la pour l’ajouter manuellement.</p></div></div><label class="field-label" for="manifest-url">Adresse du service</label><div class="input-action"><select id="manifest-url" aria-describedby="manifest-help"><option value="">Adresse en cours de chargement…</option></select><button id="copy-manifest" class="button secondary" type="button" disabled>Copier l’adresse</button></div><p id="manifest-help" class="field-help">Choisissez l’adresse du même réseau que votre appareil. Cette adresse est privée : gardez-la pour vous.</p><details id="manifest-address-details" class="disclosure"><summary>Voir l’adresse complète</summary><div class="disclosure-content"><label class="field-label" for="manifest-address">Adresse privée</label><input id="manifest-address" type="text" readonly spellcheck="false" aria-describedby="manifest-help"></div></details></article>
+            <article id="local-plugin-card" class="card" data-transient>
+              <span class="mini-badge">VERSIONS FULL ALKOSCAN TEST</span>
+              <h3>Profil du plugin autonome</h3>
+              <p class="field-help">Chaque appareil recherche les liens et conserve son catalogue localement. Le compte Nuvio partage ce profil entre les versions expérimentales adaptées.</p>
+              <label class="field-label" for="plugin-repository-url">Adresse publique du dépôt de plugin</label>
+              <input id="plugin-repository-url" type="url" form="plugin-install-form" placeholder="https://votre-compte.github.io/alkoscan/manifest.json" maxlength="4096" spellcheck="false">
+              <p class="field-help">Utilisez le dépôt statique du plugin publié depuis le paquet fourni. Enregistrez vos index et préférences avant de partager leur nouvelle version.</p>
+              <label class="field-label" for="plugin-nuvio-profile">Profil Nuvio destinataire</label>
+              <select id="plugin-nuvio-profile" form="plugin-install-form"></select>
+              <div id="plugin-pin-group" class="profile-pin-group" hidden><label class="field-label" for="plugin-profile-pin">PIN du profil</label><input id="plugin-profile-pin" form="plugin-install-form" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="one-time-code" placeholder="Les quatre chiffres du PIN"></div>
+              <p id="plugin-profile-help" class="field-help">Liez votre compte Nuvio pour envoyer le profil aux appareils.</p>
+              <p class="field-help">Le lien privé contient vos accès et réglages. Il est conservé dans votre compte Nuvio ; gardez-le pour vous. Sa partie privée est retirée avant les téléchargements depuis GitHub.</p>
+              <div class="nuvio-send-actions"><button id="copy-plugin-profile" class="button secondary" type="button" disabled>Copier le lien privé</button><button id="send-plugin-profile" class="button primary" type="button" disabled>Partager dans Nuvio</button></div>
+              <p id="plugin-action-result" class="nuvio-action-result" role="status" aria-live="polite" hidden></p>
+            </article>
+          </section>
+
+          <section id="panel-display" class="tab-panel" role="tabpanel" aria-labelledby="tab-display" hidden>
+            <div class="section-heading"><div><p class="eyebrow">PRÉSENTATION</p><h2>Affichage des sources</h2><p>Choisissez comment vos sources apparaissent dans Nuvio.</p></div></div>
+            <article class="card"><fieldset class="choice-fieldset"><legend>Présentation des sources</legend><div class="display-modes"><label class="mode-card"><input type="radio" name="display-mode" value="direct"><span class="mode-symbol" aria-hidden="true">→</span><strong>Direct</strong><span>Lance le premier lien de la liste.</span></label><label class="mode-card"><input type="radio" name="display-mode" value="resolution"><span class="mode-symbol" aria-hidden="true">4K</span><strong>Résolution</strong><span>La qualité au premier plan.</span></label><label class="mode-card"><input type="radio" name="display-mode" value="compact" checked><span class="mode-symbol" aria-hidden="true">≡</span><strong>Compact</strong><span>L’essentiel en un regard.</span></label><label class="mode-card"><input type="radio" name="display-mode" value="detailed"><span class="mode-symbol" aria-hidden="true">☷</span><strong>Détaillé</strong><span>Toutes les infos disponibles.</span></label></div></fieldset><div class="divider"></div><label class="toggle-row" for="color-resolutions"><span><strong>Couleurs par résolution</strong><small>Ajoute un repère coloré aux sources dans Nuvio.</small></span><input id="color-resolutions" class="switch" type="checkbox" checked></label><div id="resolution-colors-legend" class="resolution-colors-legend" aria-label="Couleurs des résolutions"><span class="resolution-tag" data-resolution="2160">🟣 4K</span><span class="resolution-tag" data-resolution="1440">🟠 1440p</span><span class="resolution-tag" data-resolution="1080">🔵 1080p</span><span class="resolution-tag" data-resolution="720">🟢 720p</span><span class="resolution-tag" data-resolution="480">🟡 480p</span><span class="resolution-tag" data-resolution="unknown">⚪ Autres</span></div><div class="preview-wrap"><span class="eyebrow">APERÇU AVEC UN EXEMPLE</span><div id="stream-preview" class="stream-preview"><span class="preview-play" aria-hidden="true">▶</span><div><strong id="preview-name">Alkoscan · VFF 1080p</strong><p id="preview-title">Un film de votre bibliothèque</p><span id="preview-detail">VFF · 1080p · WEB-DL · 2,50 Go</span></div><span class="preview-arrow" aria-hidden="true">↗</span></div></div></article>
+          </section>
+
+          <section id="panel-video" class="tab-panel" role="tabpanel" aria-labelledby="tab-video" hidden>
+            <div class="section-heading"><div><p class="eyebrow">FORMATS</p><h2>Préférences vidéo</h2><p>Gardez les formats qui correspondent à votre écran.</p></div></div>
+            <article class="card"><fieldset class="choice-fieldset"><legend>Résolutions à afficher</legend><div id="resolutions-options" class="chips"></div></fieldset><div class="divider"></div><fieldset class="choice-fieldset"><legend>Qualités à afficher</legend><div id="qualities-options" class="chips"></div></fieldset></article>
+            <article class="card"><fieldset class="choice-fieldset"><legend>HDR</legend><p class="field-help before-options">Choisissez la place des versions HDR dans vos résultats.</p><div class="segmented"><label><input type="radio" name="hdr" value="any" checked><span>Toutes les versions</span></label><label><input type="radio" name="hdr" value="prefer"><span>HDR en priorité</span></label><label><input type="radio" name="hdr" value="only"><span>HDR uniquement</span></label></div></fieldset><div class="divider"></div><fieldset class="choice-fieldset"><legend>Codecs à écarter</legend><p class="field-help before-options">Cochez les formats que votre appareil ne lit pas.</p><div id="video-codecs-options" class="chips"></div></fieldset><div class="divider"></div><label class="toggle-row" for="allow-3d"><span><strong>Inclure les versions 3D</strong><small>Les versions détectées comme 3D sont masquées par défaut.</small></span><input id="allow-3d" class="switch" type="checkbox"></label></article>
+          </section>
+
+          <section id="panel-audio" class="tab-panel" role="tabpanel" aria-labelledby="tab-audio" hidden>
+            <div class="section-heading"><div><p class="eyebrow">PISTES SONORES</p><h2>Préférences audio</h2><p>Adaptez vos sources à votre installation audio.</p></div></div>
+            <article class="card"><fieldset class="choice-fieldset"><legend>Son multicanal</legend><div class="segmented"><label><input type="radio" name="surround" value="any" checked><span>Tous les sons</span></label><label><input type="radio" name="surround" value="prefer"><span>Multicanal en priorité</span></label><label><input type="radio" name="surround" value="only"><span>Multicanal uniquement</span></label></div></fieldset><div class="divider"></div><label class="toggle-row" for="prefer-atmos"><span><strong>Préférer Dolby Atmos</strong><small>Priorité à Atmos entre versions comparables.</small></span><input id="prefer-atmos" class="switch" type="checkbox"></label></article>
+            <article class="card"><fieldset class="choice-fieldset"><legend>Formats audio à écarter</legend><p class="field-help before-options">Cochez uniquement ceux que vous ne souhaitez pas retrouver.</p><div id="audio-codecs-options" class="chips"></div></fieldset></article>
+          </section>
+
+          <section id="panel-languages" class="tab-panel" role="tabpanel" aria-labelledby="tab-languages" hidden>
+            <div class="section-heading"><div><p class="eyebrow">ORDRE DE PRÉFÉRENCE</p><h2>Langues</h2><p>Activez vos langues, puis placez vos préférées en tête.</p></div></div>
+            <div class="languages-grid"><article class="card"><div class="card-heading"><div><h3>Films & séries</h3><p>Votre ordre de préférence habituel.</p></div></div><ol id="languages-list" class="language-list" aria-label="Priorité des langues pour les films et séries"></ol></article><article class="card"><div class="card-heading"><div><h3>Animés</h3><p>Un ordre adapté à vos animés.</p></div></div><ol id="anime-languages-list" class="language-list" aria-label="Priorité des langues pour les animés"></ol></article></div>
+            <p class="coverage-note">Les langues publiées dans vos pastes servent de référence. « Autres / inconnues » conserve les versions qui n’appartiennent pas aux autres choix.</p>
+          </section>
+
+          <section id="panel-filters" class="tab-panel" role="tabpanel" aria-labelledby="tab-filters" hidden>
+            <div class="section-heading"><div><p class="eyebrow">SÉLECTION DES SOURCES</p><h2>Filtres</h2><p>Affinez vos résultats par taille et par mots-clés.</p></div></div>
+            <article class="card"><h3>Taille des fichiers</h3><p class="field-help before-options">La taille d’une version, en Go.</p><div class="form-grid"><div><label class="field-label" for="min-size">Minimum</label><div class="unit-input"><input id="min-size" type="number" min="0" step="0.1" value="0"><span>Go</span></div></div><div><label class="field-label" for="max-size">Maximum <span class="optional">facultatif</span></label><div class="unit-input"><input id="max-size" type="number" min="0" step="0.1" placeholder="Sans limite"><span>Go</span></div></div></div><p class="field-help">Les versions dont la taille est inconnue sont conservées.</p></article>
+            <article class="card"><label class="field-label" for="preferred-words">Mots à privilégier</label><textarea id="preferred-words" rows="3" placeholder="Un mot ou une expression par ligne"></textarea><p class="field-help">Départage les versions comparables selon vos mots préférés.</p><div class="divider"></div><label class="field-label" for="banned-words">Mots à exclure</label><textarea id="banned-words" rows="3" placeholder="Un mot ou une expression par ligne"></textarea><p class="field-help">Les versions qui contiennent l’un de ces termes sont masquées.</p></article>
+          </section>
+        </fieldset>
+      </form>
+      <p class="bottom-note">Les réglages s’appliquent à cet addon. Votre bibliothèque Alkoscan reste inchangée.</p>
+    </main>
+  </div>
+
+  <footer class="savebar"><div class="savebar-inner"><div class="save-status"><span id="save-dot" class="status-dot" aria-hidden="true"></span><div><strong id="save-status-text">Chargement des réglages…</strong><span id="save-status-detail">Vos préférences restent sur ce PC.</span></div></div><button id="save-settings" class="button primary" type="submit" form="settings-form" disabled>Enregistrer les réglages</button></div></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="pin-dialog" aria-labelledby="pin-dialog-title" aria-describedby="pin-dialog-help">
+    <div class="dialog-header"><span class="eyebrow">CONNEXION ALLDEBRID</span><button id="close-pin" class="icon-button" type="button" aria-label="Fermer la connexion AllDebrid">×</button></div>
+    <h2 id="pin-dialog-title">Un code, et c’est connecté.</h2><p id="pin-dialog-help">Ouvrez AllDebrid, connectez-vous à votre compte et saisissez ce code pour autoriser l’addon.</p>
+    <div id="pin-code" class="pin-code" aria-label="Code de connexion">••••</div>
+    <p id="pin-countdown" class="pin-countdown" role="status">Préparation de votre code…</p>
+    <a id="pin-user-link" class="button primary dialog-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Ouvrir la page AllDebrid</a>
+    <p id="pin-result" class="pin-result" aria-live="polite">La connexion sera détectée automatiquement.</p>
+    <button id="cancel-pin" class="button quiet dialog-cancel" type="button">Annuler la connexion</button>
+  </dialog>
+  <form id="nuvio-install-form" hidden></form>
+  <form id="plugin-install-form" hidden></form>
+  <dialog id="nuvio-dialog" aria-labelledby="nuvio-dialog-title" aria-describedby="nuvio-dialog-help">
+    <div class="dialog-header"><span class="eyebrow">LIAISON DU COMPTE NUVIO</span><button id="close-nuvio-dialog" class="icon-button" type="button" aria-label="Fermer la liaison Nuvio">×</button></div>
+    <h2 id="nuvio-dialog-title">Lier votre compte Nuvio</h2><p id="nuvio-dialog-help">Ouvrez votre compte Nuvio et saisissez le code pour autoriser la liaison.</p>
+    <div id="nuvio-link-code" class="pin-code nuvio-link-code" aria-label="Code de liaison Nuvio">••••••</div>
+    <p id="nuvio-link-countdown" class="pin-countdown" role="status">Préparation de votre code…</p>
+    <a id="nuvio-user-link" class="button primary dialog-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Ouvrir mon compte Nuvio</a>
+    <p id="nuvio-link-result" class="pin-result" aria-live="polite">La liaison sera détectée automatiquement.</p>
+    <button id="cancel-nuvio-link" class="button quiet dialog-cancel" type="button">Annuler la liaison</button>
+  </dialog>
+</body>
+</html>

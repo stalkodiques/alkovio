@@ -1,0 +1,119 @@
+{
+  "repository": "https://github.com/NuvioMedia/NuvioMobile",
+  "commit": "333093ab112a1663b9f27f40d461ab78e023ff0e",
+  "sourceArchive": "https://github.com/NuvioMedia/NuvioMobile/archive/333093ab112a1663b9f27f40d461ab78e023ff0e.zip",
+  "license": "GPL-3.0",
+  "patchSha256": "4dd677042a3f94c1cbc4707e4e7e2a39ec61a7bdb58c38f4069feb4c317802f4",
+  "changedFiles": [
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfile.kt",
+      "added": true,
+      "sha256": "f85e411c32a01331473434af7119b06e46664ab88ed1f6d2c743e64e0cf13836"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/PluginRepository.kt",
+      "added": false,
+      "sha256": "136739a9df8a8f9af77681b7f68b09332d000457056b4d35f5c33b08be8c9a29"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/PluginsSettingsScreen.kt",
+      "added": false,
+      "sha256": "a969d72f4665c9d4b571153d2d0eeed09c266abe8089c8535db12d94eb821795"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/PluginRuntime.kt",
+      "added": false,
+      "sha256": "9b97da11a4ce84ab808b00227fb01586c92974b7f1c772d54764f104bd8df664"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/host/HostFunctions.kt",
+      "added": false,
+      "sha256": "9ff4692a836f9e604446846ed0ad0ea8ebb2806d59576c1d7642212db8902fa2"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/js/JsBindings.kt",
+      "added": false,
+      "sha256": "7a147ce18d299eb33edd1a37b9e24125fa86ee60d66e8c9d52a1d167ac175bc8"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/network/FetchBridge.kt",
+      "added": false,
+      "sha256": "7fab1153474a44801c4ea3c28bc3f7a656741ac21ab91f1470361d23f030bb85"
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/plugins/AlkoscanCatalogCacheFileStore.android.kt",
+      "added": true,
+      "sha256": "87bfef9bb745aa07ec56e55612c031aadebc8c8477a61ec5010e070648f8bc0c"
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/plugins/PluginPlatform.android.kt",
+      "added": false,
+      "sha256": "5c65cf30916d0fd64dd6d2fce41825e6ac760a569b7608d905d978f44249aab5"
+    },
+    {
+      "path": "composeApp/src/iosFull/kotlin/com/nuvio/app/features/plugins/PluginPlatform.ios.kt",
+      "added": false,
+      "sha256": "8d21019e469960d5177fb6b8815d89eeec819cb2f32461e662f935efb177b4c7"
+    },
+    {
+      "path": "androidApp/build.gradle.kts",
+      "added": false,
+      "sha256": "4871d468fc5643738e0da5a4e593928c8312040c02be0fe977b808e3edf5abeb"
+    },
+    {
+      "path": "androidApp/src/full/AndroidManifest.xml",
+      "added": false,
+      "sha256": "91ad6d776ffbb78ebee66d5e60fcc0f2e59b92eadfce1c80012b4e7004ae7864"
+    },
+    {
+      "path": "androidApp/src/debug/res/values/strings.xml",
+      "added": false,
+      "sha256": "ca96c3a9771b02e71873e5e6171e255b0546878649a09d0986759fee9f3337be"
+    },
+    {
+      "path": "androidApp/src/benchmark/res/values/strings.xml",
+      "added": false,
+      "sha256": "ca96c3a9771b02e71873e5e6171e255b0546878649a09d0986759fee9f3337be"
+    },
+    {
+      "path": "composeApp/src/androidMain/res/values/strings.xml",
+      "added": false,
+      "sha256": "456f44b22538591a598246ea848d7de0015968811a62b3e0a97bfe370351de0e"
+    },
+    {
+      "path": "composeApp/src/androidMain/res/values-bn/strings.xml",
+      "added": false,
+      "sha256": "d06be0fa0a8d05598045a9a7b45341aa86c7f68ee17a237902bc9a723782bdca"
+    },
+    {
+      "path": "composeApp/src/androidMain/res/values-es/strings.xml",
+      "added": false,
+      "sha256": "ca96c3a9771b02e71873e5e6171e255b0546878649a09d0986759fee9f3337be"
+    },
+    {
+      "path": "composeApp/src/androidMain/kotlin/com/nuvio/app/core/storage/PlatformLocalAccountDataCleaner.android.kt",
+      "added": false,
+      "sha256": "f7f2f2d4cfcafa27a2610317d4194b878992796d18ce177a51734088789b1308"
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.android.kt",
+      "added": false,
+      "sha256": "14adec6ac732e90b4ec944ac175c8d2460f1ac022fbe1fec31e5075f73c63e3c"
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/updater/AppUpdaterPlatform.android.kt",
+      "added": false,
+      "sha256": "f445759185443403fded239a0d2eb32130c624d0e1da48b2c1b4a515625821e7"
+    },
+    {
+      "path": "composeApp/src/androidFullHostTest/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfileTest.kt",
+      "added": true,
+      "sha256": "a0a6e520d7e574d4a21af980466582211406f5ee0014fe0e0539240c5caf2333"
+    },
+    {
+      "path": "composeApp/src/androidFullHostTest/kotlin/com/nuvio/app/features/plugins/AlkoscanCatalogCacheFileStoreTest.kt",
+      "added": true,
+      "sha256": "c036b4d3ac7d447081b670ef9191939daecf758ed63fdc67f66fd2a77796a03a"
+    }
+  ]
+}

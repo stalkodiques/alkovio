@@ -1,0 +1,134 @@
+{
+  "repository": "https://github.com/NuvioMedia/NuvioDesktop",
+  "commit": "1d282e566d35438e20906bf5e71ac8cabef03797",
+  "sourceArchive": "https://github.com/NuvioMedia/NuvioDesktop/archive/1d282e566d35438e20906bf5e71ac8cabef03797.zip",
+  "license": "GPL-3.0",
+  "patchSha256": "51d9e2a9d0a54b3e704585228c5d8bc12558619bfd2a8c8cb6ede0a202903120",
+  "changedFiles": [
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfile.kt",
+      "added": true,
+      "sha256": "f85e411c32a01331473434af7119b06e46664ab88ed1f6d2c743e64e0cf13836"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/PluginRepository.kt",
+      "added": false,
+      "sha256": "fdffb5b0286adca199f9a8b495d04126d90b9bb0479aec833054b9109e45eb69"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/PluginsSettingsScreen.kt",
+      "added": false,
+      "sha256": "a969d72f4665c9d4b571153d2d0eeed09c266abe8089c8535db12d94eb821795"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/PluginRuntime.kt",
+      "added": false,
+      "sha256": "4550ba3c222045319b57aea4ab8102ae187e3d666bbdaaf1cb75e711cb8a72df"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/host/HostFunctions.kt",
+      "added": false,
+      "sha256": "9ff4692a836f9e604446846ed0ad0ea8ebb2806d59576c1d7642212db8902fa2"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/js/JsBindings.kt",
+      "added": false,
+      "sha256": "7a147ce18d299eb33edd1a37b9e24125fa86ee60d66e8c9d52a1d167ac175bc8"
+    },
+    {
+      "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/runtime/network/FetchBridge.kt",
+      "added": false,
+      "sha256": "5c55c45b7603ec396fe5818749c7784a9094480938e4c78f1e55f8396a69028c"
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/plugins/AlkoscanCatalogCacheFileStore.android.kt",
+      "added": true,
+      "sha256": "87bfef9bb745aa07ec56e55612c031aadebc8c8477a61ec5010e070648f8bc0c"
+    },
+    {
+      "path": "composeApp/src/androidFull/kotlin/com/nuvio/app/features/plugins/PluginPlatform.android.kt",
+      "added": false,
+      "sha256": "6739836eaff4bc025d58a2dfdfe30de5efc535e202e7228a71ed40e117c91ea7"
+    },
+    {
+      "path": "composeApp/src/iosFull/kotlin/com/nuvio/app/features/plugins/PluginPlatform.ios.kt",
+      "added": false,
+      "sha256": "214b6373779b50286444b0f579a8c20badef21744093e2b087ce314614ca76f0"
+    },
+    {
+      "path": "composeApp/build.gradle.kts",
+      "added": false,
+      "sha256": "6e5bb6e3ba06cc73ba38b1f94d145aad1a5a5343ea3d77a0f5f4bb064ecc12e4"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/Main.kt",
+      "added": false,
+      "sha256": "201a25c2e200fbf9a306be01bace638a146c5503bcb480d3f7b0fbdfee8c093a"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.desktop.kt",
+      "added": false,
+      "sha256": "5398c02e52f53d8075285d3d05b9324f6cd7ea5052a592e012f34b97353f4505"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/core/storage/DesktopStorage.kt",
+      "added": false,
+      "sha256": "93a00f2c7910f021d56c626d2435bcaf7ae13d99774ced5e9cea43f8a8cd9b32"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/core/window/DesktopSystemTrayIcon.kt",
+      "added": false,
+      "sha256": "37c1b8775433b15fff9968697776d3b1010a4e83c54324ac58566431352b46fb"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/features/plugins/AlkoscanCatalogCacheFileStore.desktop.kt",
+      "added": true,
+      "sha256": "9494caa76629149b2c38ed184daf01b440486e43d9aaf0830c23a27c9d8a0393"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/features/plugins/PluginPlatform.desktop.kt",
+      "added": false,
+      "sha256": "3088a6cdb4b6f4e10f27ba3f77944e10e8c7cd298a97917a240851f184dc0815"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/features/settings/AppIconPlatform.desktop.kt",
+      "added": false,
+      "sha256": "8379ce48805d265e0d06a651866d6419d94f09d397a9eb0e5ad9d4306d9acd73"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/features/settings/WindowsAppShortcutIconUpdater.kt",
+      "added": false,
+      "sha256": "a1d77b5fedf9103a8a6e17497e7ad33fd79506d256f63d54fc0c60c6a3c92ee1"
+    },
+    {
+      "path": "composeApp/src/desktopMain/kotlin/com/nuvio/app/features/updater/AppUpdaterPlatform.desktop.kt",
+      "added": false,
+      "sha256": "6773c5fa0fdfd918027e8edef41b1caebc1ebf611639367c5dccb40095f5a8b0"
+    },
+    {
+      "path": "composeApp/src/desktopMain/native/windows/player_bridge.cpp",
+      "added": false,
+      "sha256": "0cb1b1785a20097636716e55ce43ccb91b4946ca38af6bed2b0388e023cf16ce"
+    },
+    {
+      "path": "composeApp/src/desktopMain/native/windows/installer/prepare-msi.ps1",
+      "added": false,
+      "sha256": "e11ca494c4ecb78c97a2a4a087cbcd786ffdbe518de25918e835486c532a24e7"
+    },
+    {
+      "path": "composeApp/src/desktopMain/native/windows/installer/upgrade.cpp",
+      "added": false,
+      "sha256": "5703e60639ff15443ab662f4183a8b2a59bc79c5aff140622179edef26d7eed0"
+    },
+    {
+      "path": "composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfileTest.kt",
+      "added": true,
+      "sha256": "a0a6e520d7e574d4a21af980466582211406f5ee0014fe0e0539240c5caf2333"
+    },
+    {
+      "path": "composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanCatalogCacheFileStoreTest.kt",
+      "added": true,
+      "sha256": "c036b4d3ac7d447081b670ef9191939daecf758ed63fdc67f66fd2a77796a03a"
+    }
+  ]
+}

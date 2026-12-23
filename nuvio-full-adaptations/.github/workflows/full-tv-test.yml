@@ -1,0 +1,96 @@
+name: Alkovio - Full TV test (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      install_native_toolchain:
+        description: 'Installer aussi NDK 29 et CMake (inutile avec les binaires Usenet precompiles)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alkovio-full-tv-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-tv-test:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CI: 'true'
+
+    steps:
+      - name: Checkout Alkovio source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      - name: Optional native toolchain
+        if: inputs.install_native_toolchain
+        run: |
+          & sdkmanager 'ndk;29.0.14206865' 'cmake;3.22.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Android native toolchain installation failed.' }
+
+      - name: Prepare pinned upstream and verified TV patch
+        id: prepare
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sdkRoot = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }
+          $prepared = & ./nuvio-full-adaptations/Prepare-TV-CI.ps1 `
+            -WorkDirectory (Join-Path $env:RUNNER_TEMP 'alkovio-full-tv') `
+            -JavaHome $env:JAVA_HOME -AndroidSdk $sdkRoot
+          "source_directory=$($prepared.SourceDirectory)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "tool_cache=$($prepared.ToolCache)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "java_directory=$($prepared.JavaDirectory)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "sdk_directory=$($prepared.AndroidSdkDirectory)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "provenance_file=$($prepared.ProvenanceFile)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Run TV tests and build isolated APK
+        env:
+          ALKOVIO_TV_SOURCE: ${{ steps.prepare.outputs.source_directory }}
+          ALKOVIO_TV_TOOL_CACHE: ${{ steps.prepare.outputs.tool_cache }}
+          ALKOVIO_TV_JAVA: ${{ steps.prepare.outputs.java_directory }}
+          ALKOVIO_TV_SDK: ${{ steps.prepare.outputs.sdk_directory }}
+        run: |
+          & ./nuvio-full-adaptations/Build-Test.ps1 -Target tv `
+            -SourceDirectory $env:ALKOVIO_TV_SOURCE -ToolCache $env:ALKOVIO_TV_TOOL_CACHE `
+            -JavaDirectory $env:ALKOVIO_TV_JAVA -AndroidSdkDirectory $env:ALKOVIO_TV_SDK
+
+      - name: Upload Full TV test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: alkovio-full-tv-test-apk
+          path: ${{ steps.prepare.outputs.source_directory }}/app/build/outputs/apk/full/debug/app-full-universal-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload test reports and provenance
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: alkovio-full-tv-test-reports
+          path: |
+            ${{ steps.prepare.outputs.source_directory }}/app/build/reports/tests/testFullDebugUnitTest/
+            ${{ steps.prepare.outputs.source_directory }}/app/build/test-results/testFullDebugUnitTest/*.xml
+            ${{ steps.prepare.outputs.provenance_file }}
+          if-no-files-found: warn
+          retention-days: 7

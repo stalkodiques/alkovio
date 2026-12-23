@@ -1,0 +1,62 @@
+name: Vérifier l’addon
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Tests avec services et comptes fictifs
+        run: node --test
+
+  docker:
+    name: Image Docker et démarrage
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Construire sans configuration personnelle
+        run: docker build --tag alkoscan-nuvio:ci .
+      - name: Vérifier un démarrage sans compte réel
+        run: |
+          docker run --detach --name alkoscan-ci \
+            --publish 127.0.0.1:8080:8080 \
+            --env ALKOSCAN_PUBLIC_URL=https://addon.example.invalid \
+            --env ALKOSCAN_ADMIN_TOKEN=fixture-admin-token-012345678901234567890123 \
+            alkoscan-nuvio:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --header 'Host: addon.example.invalid' --output /dev/null http://127.0.0.1:8080/healthz; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Arrêter le conteneur de démonstration
+        if: always()
+        run: docker rm --force --volumes alkoscan-ci 2>/dev/null || true

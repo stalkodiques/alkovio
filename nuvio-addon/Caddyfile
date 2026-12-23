@@ -1,0 +1,3 @@
+{$ALKOSCAN_DOMAIN} {
+    reverse_proxy alkoscan:8080
+}

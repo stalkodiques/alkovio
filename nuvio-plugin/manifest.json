@@ -1,0 +1,19 @@
+{
+  "id": "fr.alkoscan.local.experimental",
+  "name": "Alkoscan local — prototype Full adaptée",
+  "description": "Sources exécutées sur l’appareil ; nécessite le pont natif expérimental Alkoscan. Aucun catalogue propre au plugin.",
+  "version": "0.1.0",
+  "scrapers": [
+    {
+      "id": "alkoscan",
+      "name": "Alkoscan local",
+      "description": "Nécessite ALKOSCAN_PROFILE et ALKOSCAN_CACHE de la version Full adaptée. Configurez le profil Alkoscan dans l’application.",
+      "version": "0.1.0",
+      "filename": "providers/alkoscan.js",
+      "supportedTypes": ["movie", "tv"],
+      "enabled": true,
+      "hasSettings": false,
+      "contentLanguage": ["fr"]
+    }
+  ]
+}

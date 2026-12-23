@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="@string/alkoscan_app_name" tools:replace="android:label">
+        <activity android:name="com.nuvio.tv.launcher.AppIconDefault" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+        <activity android:name="com.nuvio.tv.launcher.AppIconArcticBlue" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+        <activity android:name="com.nuvio.tv.launcher.AppIconEmerald" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+        <activity android:name="com.nuvio.tv.launcher.AppIconRoseGold" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+        <activity android:name="com.nuvio.tv.launcher.AppIconCopper" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+        <activity android:name="com.nuvio.tv.launcher.AppIconGraphite" android:label="@string/alkoscan_app_name" tools:replace="android:label" />
+    </application>
+</manifest>

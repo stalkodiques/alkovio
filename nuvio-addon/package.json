@@ -1,0 +1,15 @@
+{
+  "name": "alkoscan-nuvio-addon",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Les Pastes Alkoscan comme catalogue et source de lecture dans Nuvio",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "configure": "node app.mjs",
+    "configure:terminal": "node setup.mjs",
+    "start": "node app.mjs",
+    "start:server": "node cloud.mjs",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,46 @@
+# Alternative complète au fichier compose.yaml : utiliser l'un ou l'autre.
+name: alkoscan-nuvio
+
+services:
+  alkoscan:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      ALKOSCAN_DATA_DIR: /data
+      ALKOSCAN_PUBLIC_URL: https://${ALKOSCAN_DOMAIN:?Renseignez ALKOSCAN_DOMAIN dans .env}
+      ALKOSCAN_ADMIN_TOKEN: ${ALKOSCAN_ADMIN_TOKEN:?Renseignez ALKOSCAN_ADMIN_TOKEN dans .env}
+    expose:
+      - "8080"
+    volumes:
+      - alkoscan-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ALKOSCAN_DOMAIN: ${ALKOSCAN_DOMAIN:?Renseignez ALKOSCAN_DOMAIN dans .env}
+    ports:
+      - "${ALKOSCAN_BIND_IP:-127.0.0.1}:80:80"
+      - "${ALKOSCAN_BIND_IP:-127.0.0.1}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      alkoscan:
+        condition: service_healthy
+
+volumes:
+  alkoscan-data:
+  caddy-data:
+  caddy-config:
