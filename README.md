@@ -14,7 +14,7 @@ Ce dépôt contient des sources de prototype. Les applications Play Store et les
 
 ## Installation du plugin
 
-L’adresse publique prévue est `https://raw.githubusercontent.com/stalkodiques/alkovio/main/nuvio-plugin/manifest.json`. **Elle doit être vérifiée après la première publication**, ainsi que le fichier `providers/alkoscan.js` qu’elle référence. Cette adresse publique ne contient aucun accès personnel.
+Le [manifeste public](https://raw.githubusercontent.com/stalkodiques/alkovio/main/nuvio-plugin/manifest.json) et le script `providers/alkoscan.js` sont publiés et ont été vérifiés via HTTP sans authentification. Cette adresse publique ne contient aucun accès personnel.
 
 1. Construire une version Full adaptée depuis les sources épinglées et les correctifs du dossier adaptations. Les APK et l’application Windows ne sont pas incluses dans ce dépôt de sources.
 2. Lancer le configurateur avec `cd nuvio-addon`, puis `npm run configure`. Enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.

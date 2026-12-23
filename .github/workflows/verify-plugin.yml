@@ -1,0 +1,45 @@
+name: Alkovio - Verify public plugin
+
+on:
+  push:
+    paths:
+      - 'nuvio-addon/**'
+      - 'nuvio-plugin/**'
+      - '.github/workflows/verify-plugin.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-plugin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Test configurator with fictitious accounts
+        working-directory: nuvio-addon
+        run: node --test
+      - name: Rebuild public provider
+        working-directory: nuvio-plugin
+        run: node scripts/build.mjs
+      - name: Check committed provider matches its sources
+        run: git diff --exit-code -- nuvio-plugin/providers/alkoscan.js nuvio-plugin/shared
+      - name: Test independent simulated device caches
+        working-directory: nuvio-plugin
+        run: node --test
