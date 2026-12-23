@@ -31,6 +31,13 @@ function fixture(options = {}) {
     assert.equal(init.redirect, 'manual');
     if (h.handler) { const result = await h.handler(request); if (result !== undefined) return result; }
     const url = new URL(target);
+    if (url.origin === 'https://v3-cinemeta.strem.io') {
+      assert.deepEqual(JSON.parse(JSON.stringify(init.headers)), { Accept: 'application/json' });
+      assert.equal(init.body, undefined);
+      const match = /^\/meta\/(movie|series)\/(tt\d{7,10})\.json$/.exec(url.pathname);
+      assert.ok(match, 'Only strict public IMDb metadata requests are allowed');
+      return Response.json({ meta: { id: match[2], type: match[1], imdb_id: match[2], moviedb_id: match[1] === 'movie' ? 42 : 84 } });
+    }
     if (url.origin === 'https://paste.lesalkodiques.com') {
       if (h.pasteOffline) throw new Error(`Sensitive network failure ${PASTE_KEY}`);
       const id = url.pathname.startsWith('/raw/') ? url.pathname.slice(5) : url.searchParams.get('id');
@@ -64,6 +71,7 @@ function fixture(options = {}) {
   };
   h.unlocked = () => h.calls.filter(call => new URL(call.target).origin === 'https://api.alldebrid.com').map(call => new URLSearchParams(call.init.body).get('link').split('/').at(-1));
   h.pasteCalls = () => h.calls.filter(call => new URL(call.target).origin === 'https://paste.lesalkodiques.com');
+  h.cinemetaCalls = () => h.calls.filter(call => new URL(call.target).origin === 'https://v3-cinemeta.strem.io');
   return h;
 }
 
@@ -99,6 +107,8 @@ test('bundle is a standalone CommonJS provider with no profile, secret, ESM or N
   const manifest = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
   assert.equal(manifest.scrapers[0].id, 'alkoscan');
   assert.equal(manifest.scrapers[0].filename, 'providers/alkoscan.js');
+  assert.equal(manifest.version, '0.1.1');
+  assert.equal(manifest.scrapers[0].version, '0.1.1');
 });
 
 test('missing native profile/cache fails closed without network or an AllDebrid folder as stream', async () => {
@@ -224,9 +234,94 @@ test('malformed profiles and preferences fail before fetching, with no supplied 
 test('TMDb/type validation and episode requirements do not trigger downloads', async () => {
   const h = fixture();
   const run = h.context();
-  for (const args of [['tt0000042', 'movie'], ['42', 'anime'], ['0', 'movie']]) await assert.rejects(run.getStreams(...args), /TMDb/);
+  for (const args of [['tt42', 'movie'], ['42', 'anime'], ['0', 'movie']]) await assert.rejects(run.getStreams(...args), /TMDb/);
   assert.deepEqual(Array.from(await run.getStreams('84', 'tv')), []);
   assert.equal(h.calls.length, 0);
+});
+
+test('public IMDb movie mapping uses only anonymous Cinemeta metadata before loading the TMDb catalogue', async () => {
+  const h = fixture();
+  const streams = await h.context({ ...PROFILE, pasteApiKey: PASTE_KEY }).getStreams('tt0000042', 'movie');
+  assert.equal(streams.length, 3);
+  assert.equal(streams[0].url, 'https://cdn.example.invalid/fixture4k.mkv');
+  assert.equal(h.calls[0].target, 'https://v3-cinemeta.strem.io/meta/movie/tt0000042.json');
+  assert.equal(h.cinemetaCalls().length, 1);
+  const metadataCall = h.cinemetaCalls()[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(metadataCall.init.headers)), { Accept: 'application/json' });
+  assert.equal(metadataCall.init.body, undefined);
+  assert.equal(JSON.stringify(metadataCall).includes(AD_KEY), false);
+  assert.equal(JSON.stringify(metadataCall).includes(PASTE_KEY), false);
+  assert.equal(h.calls.some(call => call.target.includes('api.themoviedb.org') || call.target.includes('api_key=')), false);
+  const cached = JSON.parse(h.cache());
+  assert.equal(cached.records.some(record => record.tmdbId === '42'), true);
+  assert.equal(h.cache().includes('tt0000042'), false);
+  noSecrets(h.cache());
+});
+
+test('IMDb series and specials map to TMDb while the existing Paste cache is reused across contexts', async () => {
+  const h = fixture();
+  const initial = await h.context().getStreams('42', 'movie');
+  const rawCache = h.cache();
+  h.pasteOffline = true;
+  const episode = await h.context(PROFILE, nativeRuntime(false)).getStreams('tt0000084', 'tv', 1, 2);
+  assert.equal(episode.length, 1);
+  assert.equal(episode[0].url, 'https://cdn.example.invalid/fixture-episode2.mkv');
+  const special = await h.context().getStreams('tt0000084', 'series', 0, 1);
+  assert.equal(special[0].url, 'https://cdn.example.invalid/fixture-special1.mkv');
+  const mappedMovie = await h.context().getStreams('tt0000042', 'movie');
+  assert.deepEqual(JSON.parse(JSON.stringify(mappedMovie)), JSON.parse(JSON.stringify(initial)));
+  assert.equal(h.cinemetaCalls()[0].target, 'https://v3-cinemeta.strem.io/meta/series/tt0000084.json');
+  assert.equal(h.pasteCalls().length, 3);
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.cache(), rawCache);
+});
+
+test('IMDb metadata must match its exact identity and type and contain a positive integer TMDb ID', async () => {
+  for (const meta of [
+    { id: 'tt0000099', type: 'movie', moviedb_id: 42 },
+    { id: 'tt0000042', type: 'series', moviedb_id: 42 },
+    { id: 'tt0000042', type: 'movie', imdb_id: 'tt0000099', moviedb_id: 42 },
+    { id: 'tt0000042', type: 'movie', imdb_id: null, moviedb_id: 42 },
+    ...['42', 0, -42, 42.5, 10000000000, Number.MAX_SAFE_INTEGER, null].map(moviedb_id => ({ id: 'tt0000042', type: 'movie', moviedb_id })),
+  ]) {
+    const h = fixture();
+    h.handler = ({ target }) => target.startsWith('https://v3-cinemeta.strem.io/') ? Response.json({ meta }) : undefined;
+    assert.deepEqual(Array.from(await h.context().getStreams('tt0000042', 'movie')), []);
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.pasteCalls().length, 0);
+    assert.equal(h.unlocked().length, 0);
+    assert.equal(h.writes.length, 0);
+  }
+  const optional = fixture();
+  optional.handler = ({ target }) => target.startsWith('https://v3-cinemeta.strem.io/') ? Response.json({ meta: { id: 'tt0000042', type: 'movie', moviedb_id: 42 } }) : undefined;
+  assert.equal((await optional.context().getStreams('tt0000042', 'movie')).length, 3);
+});
+
+test('malformed IMDb IDs, media types, missing episodes and invalid profiles cause no metadata request', async () => {
+  const h = fixture();
+  const run = h.context();
+  for (const identity of ['tt42', 'tt123456', 'tt12345678901', 'TT1234567', 'tt1234567/extra', 'tt1234567?key=private', ' tt1234567', 'tt1234567:1:2', 42.5]) await assert.rejects(run.getStreams(identity, 'movie'), /TMDb\/IMDb/);
+  await assert.rejects(run.getStreams('tt1234567', 'anime'), /type/);
+  assert.deepEqual(Array.from(await run.getStreams('tt0000084', 'tv')), []);
+  assert.deepEqual(Array.from(await run.getStreams('tt0000084', 'series', 1, 0)), []);
+  assert.equal(h.calls.length, 0);
+  const invalid = fixture();
+  await assert.rejects(invalid.context({ ...PROFILE, extra: AD_KEY }).getStreams('tt0000042', 'movie'), /Profil/);
+  assert.equal(invalid.calls.length, 0);
+});
+
+test('Cinemeta redirects, oversized responses and invalid JSON are refused without loading Pastes or leaking causes', async () => {
+  for (const response of [new Response(null, { status: 302 }), new Response('{}', { headers: { 'content-length': '1000001' } }), new Response('{not json'), new Response(' '.repeat(1000001))]) {
+    const h = fixture();
+    h.handler = () => response;
+    await assert.rejects(h.context().getStreams('tt0000042', 'movie'), error => { assert.match(error.message, /Cinemeta/); noSecrets(String(error)); return true; });
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.pasteCalls().length, 0);
+    assert.equal(h.unlocked().length, 0);
+  }
+  const failed = fixture();
+  failed.handler = () => { throw new Error(AD_KEY + ' ' + PASTE_KEY); };
+  await assert.rejects(failed.context().getStreams('tt0000042', 'movie'), error => { assert.match(error.message, /Cinemeta/); noSecrets(String(error)); assert.equal(error.cause, undefined); return true; });
 });
 
 test('public Paste index is downloaded once, direct links are unlocked locally with POST and secret bearer', async () => {

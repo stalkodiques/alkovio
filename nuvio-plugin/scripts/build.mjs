@@ -28,7 +28,7 @@ export async function build({ outputPath = resolve(root, 'providers/alkoscan.js'
     wrap('resolutionModule', 'resolution-style.mjs'),
   ]);
   const engine = await readFile(resolve(root, 'src/plugin-runtime.js'), 'utf8');
-  const bundle = `/* Alkoscan local 0.1.0 — generated from shared parser/preferences.\n * No embedded profile, API key, account or local cache.\n * Requires the experimental native Alkoscan Full bridge.\n */\n(function () {\n'use strict';\n${shared.join('\n')}\n${engine}\n})();\n`;
+  const bundle = `/* Alkoscan local 0.1.1 — generated from shared parser/preferences.\n * No embedded profile, API key, account or local cache.\n * Requires the experimental native Alkoscan Full bridge.\n */\n(function () {\n'use strict';\n${shared.join('\n')}\n${engine}\n})();\n`;
   if (/^\s*(?:import|export)\s/m.test(bundle) || /\bnode:/.test(bundle)) throw new Error('Le bundle contient une dépendance Node ou un module non regroupé.');
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, bundle, 'utf8');

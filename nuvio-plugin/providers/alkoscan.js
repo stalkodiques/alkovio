@@ -1,4 +1,4 @@
-/* Alkoscan local 0.1.0 — generated from shared parser/preferences.
+/* Alkoscan local 0.1.1 — generated from shared parser/preferences.
  * No embedded profile, API key, account or local cache.
  * Requires the experimental native Alkoscan Full bridge.
  */
@@ -672,12 +672,25 @@ async function unlock(link, profile) {
   return url;
 }
 
+async function resolveImdbId(type, identity) {
+  var response = parseJson(await request('https://v3-cinemeta.strem.io/meta/' + type + '/' + identity + '.json', {
+    headers: { Accept: 'application/json' },
+  }, 1000000, 'Cinemeta'), 'Cinemeta');
+  var meta = response && response.meta;
+  if (!plain(meta) || meta.id !== identity || meta.type !== type || meta.imdb_id !== undefined && meta.imdb_id !== identity || !Number.isSafeInteger(meta.moviedb_id) || !/^[1-9]\d{0,9}$/.test(String(meta.moviedb_id))) return null;
+  return String(meta.moviedb_id);
+}
+
 async function run(tmdbId, mediaType, season, episode) {
   var profile = readProfile();
   var type = mediaType === 'movie' ? 'movie' : mediaType === 'tv' || mediaType === 'series' ? 'series' : null;
   var identity = typeof tmdbId === 'number' ? String(tmdbId) : tmdbId;
-  if (!type || typeof identity !== 'string' || !/^[1-9]\d{0,9}$/.test(identity)) throw localError('Identifiant TMDb ou type de média invalide.');
+  if (!type || typeof identity !== 'string' || !/^(?:[1-9]\d{0,9}|tt\d{7,10})$/.test(identity)) throw localError('Identifiant TMDb/IMDb ou type de média invalide.');
   if (type === 'series' && (!Number.isSafeInteger(season) || season < 0 || !Number.isSafeInteger(episode) || episode < 1)) return [];
+  if (/^tt/.test(identity)) {
+    identity = await resolveImdbId(type, identity);
+    if (!identity) return [];
+  }
   var catalog = await catalogFor(profile);
   var record = catalog.records.find(row => row.type === type && row.tmdbId === identity);
   if (!record) return [];

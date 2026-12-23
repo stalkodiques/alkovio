@@ -1,4 +1,4 @@
-# Alkoscan local — prototype 0.1.0 pour Full adaptées
+# Alkoscan local — prototype 0.1.1 pour Full adaptées
 
 Ce fournisseur JavaScript recherche les liens dans les Pastes depuis l’appareil qui exécute Nuvio. Il ne lance pas de serveur Node.js et ne transmet pas les clés à un serveur Alkoscan. Les fichiers statiques `manifest.json` et `providers/alkoscan.js` peuvent être distribués par un dépôt public, car ils ne contiennent aucun profil ni clé API.
 
@@ -6,7 +6,9 @@ Ce prototype nécessite les **versions Full adaptées avec le pont natif expéri
 
 ## Fonctionnement
 
-Nuvio appelle `getStreams(tmdbId, mediaType, season, episode)` en ouvrant les sources d’un film ou d’un épisode. Le fournisseur charge le profil injecté par l’application adaptée, restaure le catalogue privé local et télécharge les index/Pastes si aucune copie valide n’existe. Il utilise les identifiants TMDb fournis par Nuvio ; il ne réalise pas de correspondance par titre ou identifiant IMDb.
+Nuvio appelle `getStreams(id, mediaType, season, episode)` en ouvrant les sources d’un film ou d’un épisode. Le fournisseur accepte directement les identifiants TMDb numériques. Si la version adaptée lui transmet un identifiant IMDb (`tt` suivi de 7 à 10 chiffres), il demande sa correspondance TMDb au service public Cinemeta, après vérification de l’identité et du type exacts. Cette requête ne nécessite aucune clé TMDb et ne transmet aucun accès AllDebrid ou AlkoPaste.
+
+Le profil injecté par l’application adaptée est validé avant toute requête. Une fois l’identifiant TMDb disponible, le fournisseur restaure le catalogue privé local et télécharge les index/Pastes si aucune copie valide n’existe. Le cache reste indexé par TMDb ; la correspondance IMDb n’en modifie ni le format ni l’empreinte des sources. Un catalogue doit fournir un identifiant TMDb ou IMDb compatible : la recherche par titre et les autres formats d’identifiants ne sont pas pris en charge.
 
 La copie est réutilisée pendant douze heures et reste sur chaque appareil. Après expiration, la prochaine recherche tente une actualisation ; une panne conserve le dernier catalogue complet. Le JavaScript étant exécuté seulement à la demande puis fermé par Nuvio, il ne programme pas de tâche de douze heures lorsque l’application est fermée. Le cache est propre à l’appareil ; seuls les réglages doivent être synchronisés par les applications adaptées.
 
@@ -29,11 +31,11 @@ Le cache contient les identifiants et noms des Pastes, les titres et les clés d
 ## Limites du prototype
 
 - 32 index et 128 Pastes distincts ; 10 000 000 octets de texte par Paste et 48 Mio de texte cumulé par chargement.
-- Réponse de l’API AlkoPaste encapsulée en JSON limitée à 64 000 000 octets, puis contenu décodé limité à 10 000 000 octets ; réponse AllDebrid limitée à 1 000 000 octets.
+- Réponse de l’API AlkoPaste encapsulée en JSON limitée à 64 000 000 octets, puis contenu décodé limité à 10 000 000 octets ; réponses AllDebrid et Cinemeta limitées à 1 000 000 octets chacune.
 - Le pont réseau adapté doit autoriser ces tailles seulement au fournisseur Alkoscan. Une réponse tronquée par un ancien runtime n’est pas acceptée.
 - Les délais d’exécution imposés par l’application native s’appliquent toujours au premier téléchargement. Les tests de moteur utilisent des sources fictives ; ils ne prouvent pas la vitesse d’un grand index réel sur chaque appareil.
 - Un cache disque indisponible ne bloque pas la génération complète en mémoire de l’appel courant ; une invocation future devra restaurer l’ancienne copie ou retélécharger.
-- Internet reste nécessaire pour télécharger les Pastes, débloquer les liens avec AllDebrid et lire les vidéos.
+- Internet reste nécessaire pour télécharger les Pastes, débloquer les liens avec AllDebrid et lire les vidéos. Un identifiant IMDb nécessite également une correspondance publique Cinemeta valide ; cette métadonnée est demandée à chaque recherche IMDb et n’est pas enregistrée dans le cache des Pastes.
 
 ## Construire et vérifier
 
