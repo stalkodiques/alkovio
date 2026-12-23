@@ -6,8 +6,33 @@
   "archiveSha256": "b0001f52e71e502a1fb5e283ce4c2058bc88ca3ec05e589bcbe214f866909075",
   "applicationId": "AlkoscanNuvioTest",
   "license": "GPL-3.0",
-  "patchSha256": "51d9e2a9d0a54b3e704585228c5d8bc12558619bfd2a8c8cb6ede0a202903120",
+  "patchSha256": "4b62522c6a9e805f5632a0a09661e7d099108413c0ddb7d352db8b99075e1016",
   "changedFiles": [
+    {
+      "path": "composeApp/src/commonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheIdentity.kt",
+      "added": true,
+      "sha256": "83bdb26a740b06977c6a1d1a9f08cdf46ac9963721d96ef2823a50e450f05e46"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamFetchSupport.kt",
+      "added": false,
+      "sha256": "c5dbd1d3d7e583cec5de919c629aaea050b05676b8cdbe91d485efcf3cd156d3"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamSearchSessions.kt",
+      "added": false,
+      "sha256": "07250a94c137898b17d300740cc6bceeb493f50223e9aa08a5d847ccb8edfd61"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsRepository.kt",
+      "added": false,
+      "sha256": "738861a7921bad862916a6ef06844c01919c816d21dea8226ec8f612a1d6b1fb"
+    },
+    {
+      "path": "composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerStreamsRepository.kt",
+      "added": false,
+      "sha256": "289eb43ec81694e20d03118da42187e41a84aa2638fab759a252c05a0e7023cc"
+    },
     {
       "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfile.kt",
       "added": true,
@@ -132,6 +157,11 @@
       "path": "composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanCatalogCacheFileStoreTest.kt",
       "added": true,
       "sha256": "c036b4d3ac7d447081b670ef9191939daecf758ed63fdc67f66fd2a77796a03a"
+    },
+    {
+      "path": "composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheTest.kt",
+      "added": true,
+      "sha256": "b45a7360d85ed0bd614d34d30918b52a47c5b0a534bae3d5a7ab091dbb712e99"
     }
   ]
 }

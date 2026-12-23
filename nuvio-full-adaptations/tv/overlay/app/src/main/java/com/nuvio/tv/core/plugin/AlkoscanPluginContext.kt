@@ -4,6 +4,9 @@ import android.util.AtomicFile
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.nuvio.tv.domain.model.PluginRepository
+import com.nuvio.tv.domain.model.RepositoryType
+import com.nuvio.tv.domain.model.ScraperInfo
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
@@ -32,6 +35,46 @@ object AlkoscanPluginUrls {
     }
 
     fun isProvider(scraperId: String): Boolean = scraperId.substringAfter(':') == PROVIDER_ID
+
+    fun isImdbRequest(value: String): Boolean = value.startsWith("tt", ignoreCase = true)
+
+    fun imdbBaseId(value: String, mediaType: String): String? {
+        val type = mediaType.lowercase()
+        if (value.length > 64 || type !in setOf("movie", "series", "tv", "show")) return null
+        val parts = value.split(':')
+        if (parts.size != 1 && (type == "movie" || parts.size != 3 ||
+                    !Regex("^[0-9]{1,5}$").matches(parts[1]) || !Regex("^[0-9]{1,5}$").matches(parts[2]))) return null
+        return parts.first().takeIf { Regex("^tt[0-9]{7,10}$").matches(it) }
+    }
+
+    /** The raw IMDb route belongs only to an active, configured Alkoscan JS
+     * provider. Other plugins retain their original TMDb/anime contracts.
+     */
+    fun configuredImdbId(value: String, mediaType: String, scraper: ScraperInfo, repository: PluginRepository?): String? {
+        val id = imdbBaseId(value, mediaType) ?: return null
+        if (!scraper.supportsType(mediaType) || !isConfiguredProvider(scraper, repository)) return null
+        return id
+    }
+
+    private fun isConfiguredProvider(scraper: ScraperInfo, repository: PluginRepository?): Boolean =
+        scraper.enabled && scraper.manifestEnabled && scraper.type == RepositoryType.NUVIO_JS && isProvider(scraper.id) &&
+            repository != null && repository.enabled && repository.type == RepositoryType.NUVIO_JS &&
+            scraper.repositoryId == repository.id && AlkoscanPluginProfile.parse(repository.url) != null
+
+    /** Playback sessions follow the entire private profile; the catalogue cache
+     * deliberately keeps its separate source-only fingerprint.
+     */
+    fun streamProfileFingerprint(scrapers: List<ScraperInfo>, repositories: List<PluginRepository>): String? {
+        val byId = repositories.associateBy { it.id }
+        val hashes = scrapers.mapNotNull { scraper ->
+            val repository = byId[scraper.repositoryId]
+            if (repository != null && isConfiguredProvider(scraper, repository)) sha256(repository.url.substringAfter('#')) else null
+        }.distinct().sorted()
+        return if (hashes.isEmpty()) null else sha256(hashes.joinToString(":"))
+    }
+
+    private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     fun sameProfileRepository(first: String, second: String): Boolean =
         AlkoscanPluginProfile.parse(first) != null && AlkoscanPluginProfile.parse(second) != null &&

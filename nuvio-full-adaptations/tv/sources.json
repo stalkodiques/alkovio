@@ -35,19 +35,19 @@
       "path": "app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt",
       "status": "added",
       "baseSha256": null,
-      "sha256": "70dbf05fb538a8856238f3b59e9a96390d6410b1d997642e9b63bed1dd7be1e0"
+      "sha256": "51e7aa140cd87359962a2338a351cbfba8922003262ec95f05ad786fdce60379"
     },
     {
       "path": "app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt",
       "status": "modified",
       "baseSha256": "48f4ba3e589119cc7a9a3e4bfdb2156239167db8ac52d1ae6b304d575266f7af",
-      "sha256": "38b5c90e6cff8b48f024f86bb5351a16dbc46efe2b25f86b0a69a35e911c1ab8"
+      "sha256": "9326b95e5515de07f591dc8dbf92c724eb0de3a61029eadbfbdb2bc38a36d57b"
     },
     {
       "path": "app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt",
       "status": "modified",
       "baseSha256": "4bd6e585c7373e4d92badac473208b5ae7b5f8d74e142e978189a17a6e5266ab",
-      "sha256": "f279c5612a1528c1ba866eeae84f5eeae394416681c697ed63a07791d05100e0"
+      "sha256": "9f432c322d002a599c977410070f485f2229e41505ee83218ebae1eb34739fc8"
     },
     {
       "path": "app/src/full/java/com/nuvio/tv/core/plugin/PluginRuntime.kt",
@@ -59,13 +59,20 @@
       "path": "app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt",
       "status": "added",
       "baseSha256": null,
-      "sha256": "9c597e7df96d63989b0e45217679c0e565eb9622570af6165d7ebb51228165c3"
+      "sha256": "6849d113baae117ac7075e8147d837f0d291573f75a9862c0d9bfca15d80b3d1"
     },
     {
       "path": "app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt",
       "status": "added",
       "baseSha256": null,
       "sha256": "1d5f314b79e38e2a3fd35ab3073c651eadcab09bbaf768a0a00bcc8c9dd7ee62"
+    },
+    {
+      "path": "app/src/main/java/com/nuvio/tv/data/repository/StreamRepositoryImpl.kt",
+      "status": "modified",
+      "baseSha256": "4c691fd3e6f74aa2c516e965afa451577b114425b4743fc1bb511cc36b873780",
+      "sha256": "0ec819bba905e0012b24860e378e49720d50909e3c36432ff4f342c16c52492b"
     }
-  ]
+  ],
+  "minimumProviderVersion": "0.1.1"
 }

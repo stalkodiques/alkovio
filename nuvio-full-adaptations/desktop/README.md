@@ -8,6 +8,8 @@ Le contrat de profil privé `#alkoscan=<JSON UTF-8 hexadécimal>`, version 1, et
 
 Le cache de catalogue est séparé par compte, profil et dépôt, limité à 64 000 000 octets UTF-8. L’écriture utilise une substitution atomique du fichier ; une écriture annulée ou trop grande préserve le dernier fichier complet. Le script contrôle ses empreintes de sources/réglages et son délai de 12 heures à la prochaine recherche. Aucune tâche ne s’exécute après fermeture de l’application. Les plafonds réseau étendus concernent uniquement le provider Alkoscan et les endpoints du domaine Paste exact.
 
+Les caches mémoire de liens des écrans et du lecteur utilisent une empreinte opaque du profil privé, du compte et du profil Nuvio capturés avant la recherche. Changer les préférences ou l’accès AllDebrid empêche de réutiliser les anciens liens. Les identifiants de groupe masquent aussi les fragments Alkoscan malformés. Le cache de catalogue reste indépendant de ces identités de flux, et les autres fournisseurs conservent leurs clés habituelles en l’absence d’Alkoscan.
+
 Prérequis de compilation Windows : JDK 25, Android SDK attendu par le projet KMP, MSVC C++ avec `vcvars64.bat` (détection `vswhere` existante), WebView2 SDK. La révision amont épingle `Microsoft.Web.WebView2` 1.0.4078.44 ; son NuGet peut être extrait dans un cache sans installation système. L’archive amont contient un pointeur Git LFS pour libmpv : `Prepare-DesktopRuntime.ps1` matérialise cette DLL au commit épinglé après vérification de sa taille et de son SHA256. La DLL du moteur est déjà incluse dans l’archive. Ces dépendances ne sont pas recopiées dans ce paquet de correctifs.
 
 ```powershell

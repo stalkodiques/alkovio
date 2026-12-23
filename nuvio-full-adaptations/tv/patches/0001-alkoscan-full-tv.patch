@@ -88,13 +88,16 @@ diff --git a/app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt
 new file mode 100644
 --- /dev/null
 +++ b/app/src/main/java/com/nuvio/tv/core/plugin/AlkoscanPluginContext.kt
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,234 @@
 +package com.nuvio.tv.core.plugin
 +
 +import android.util.AtomicFile
 +import com.google.gson.JsonArray
 +import com.google.gson.JsonObject
 +import com.google.gson.JsonParser
++import com.nuvio.tv.domain.model.PluginRepository
++import com.nuvio.tv.domain.model.RepositoryType
++import com.nuvio.tv.domain.model.ScraperInfo
 +import java.io.ByteArrayOutputStream
 +import java.io.File
 +import java.net.URI
@@ -123,6 +126,46 @@ new file mode 100644
 +    }
 +
 +    fun isProvider(scraperId: String): Boolean = scraperId.substringAfter(':') == PROVIDER_ID
++
++    fun isImdbRequest(value: String): Boolean = value.startsWith("tt", ignoreCase = true)
++
++    fun imdbBaseId(value: String, mediaType: String): String? {
++        val type = mediaType.lowercase()
++        if (value.length > 64 || type !in setOf("movie", "series", "tv", "show")) return null
++        val parts = value.split(':')
++        if (parts.size != 1 && (type == "movie" || parts.size != 3 ||
++                    !Regex("^[0-9]{1,5}$").matches(parts[1]) || !Regex("^[0-9]{1,5}$").matches(parts[2]))) return null
++        return parts.first().takeIf { Regex("^tt[0-9]{7,10}$").matches(it) }
++    }
++
++    /** The raw IMDb route belongs only to an active, configured Alkoscan JS
++     * provider. Other plugins retain their original TMDb/anime contracts.
++     */
++    fun configuredImdbId(value: String, mediaType: String, scraper: ScraperInfo, repository: PluginRepository?): String? {
++        val id = imdbBaseId(value, mediaType) ?: return null
++        if (!scraper.supportsType(mediaType) || !isConfiguredProvider(scraper, repository)) return null
++        return id
++    }
++
++    private fun isConfiguredProvider(scraper: ScraperInfo, repository: PluginRepository?): Boolean =
++        scraper.enabled && scraper.manifestEnabled && scraper.type == RepositoryType.NUVIO_JS && isProvider(scraper.id) &&
++            repository != null && repository.enabled && repository.type == RepositoryType.NUVIO_JS &&
++            scraper.repositoryId == repository.id && AlkoscanPluginProfile.parse(repository.url) != null
++
++    /** Playback sessions follow the entire private profile; the catalogue cache
++     * deliberately keeps its separate source-only fingerprint.
++     */
++    fun streamProfileFingerprint(scrapers: List<ScraperInfo>, repositories: List<PluginRepository>): String? {
++        val byId = repositories.associateBy { it.id }
++        val hashes = scrapers.mapNotNull { scraper ->
++            val repository = byId[scraper.repositoryId]
++            if (repository != null && isConfiguredProvider(scraper, repository)) sha256(repository.url.substringAfter('#')) else null
++        }.distinct().sorted()
++        return if (hashes.isEmpty()) null else sha256(hashes.joinToString(":"))
++    }
++
++    private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
++        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 +
 +    fun sameProfileRepository(first: String, second: String): Boolean =
 +        AlkoscanPluginProfile.parse(first) != null && AlkoscanPluginProfile.parse(second) != null &&
@@ -283,7 +326,15 @@ new file mode 100644
 diff --git a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt b/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt
 --- a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt
 +++ b/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt
-@@ -48,6 +48,24 @@
+@@ -8,6 +8,7 @@
+ import com.nuvio.tv.core.plugin.pluginProviderPlayStats
+ import com.nuvio.tv.core.profile.ProfileManager
+ import com.nuvio.tv.domain.model.PluginRepository
++import com.nuvio.tv.domain.model.RepositoryType
+ import com.nuvio.tv.domain.model.ScraperInfo
+ import com.squareup.moshi.Moshi
+ import com.squareup.moshi.Types
+@@ -48,6 +49,24 @@
          )
      }
  
@@ -295,7 +346,7 @@ diff --git a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt b/app/
 +        return try {
 +            preferences[repositoriesKey]?.let { json ->
 +                moshi.adapter<List<PluginRepository>>(repoListType).fromJson(json)
-+                    ?.firstOrNull { it.id == repositoryId }?.url
++                    ?.firstOrNull { it.id == repositoryId && it.enabled && it.type == RepositoryType.NUVIO_JS }?.url
 +            }
 +        } catch (_: Exception) { null }
 +    }
@@ -308,7 +359,7 @@ diff --git a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt b/app/
      private fun store(profileId: Int = effectiveProfileId()) =
          factory.get(profileId, FEATURE)
  
-@@ -96,10 +114,11 @@
+@@ -96,10 +115,11 @@
      // Plugin code directory - per-profile
      val codeDir: File
          get() {
@@ -324,7 +375,7 @@ diff --git a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt b/app/
  
      private suspend fun ensureCodeDir(): File = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
          codeDir.also { it.mkdirs() }
-@@ -225,9 +244,11 @@
+@@ -225,9 +245,11 @@
          }
      }
  
@@ -338,7 +389,7 @@ diff --git a/app/src/main/java/com/nuvio/tv/data/local/PluginDataStore.kt b/app/
              if (file.exists()) file.readText() else null
          }
      }
-@@ -245,8 +266,10 @@
+@@ -245,8 +267,10 @@
      }
  
      // Per-scraper settings
@@ -500,7 +551,41 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
                  }
              }
          }
-@@ -987,7 +1004,8 @@
+@@ -771,6 +788,15 @@
+         )
+     }
+ 
++    private suspend fun scrapersForRequest(id: String, mediaType: String): List<ScraperInfo> {
++        val candidates = enabledScrapers.first().filter { it.supportsType(mediaType) }
++        if (!AlkoscanPluginUrls.isImdbRequest(id)) return candidates
++        val repositories = dataStore.repositories.first().associateBy { it.id }
++        return candidates.filter { scraper ->
++            AlkoscanPluginUrls.configuredImdbId(id, mediaType, scraper, repositories[scraper.repositoryId]) != null
++        }
++    }
++
+     /**
+      * Execute all enabled scrapers for a given media
+      */
+@@ -786,7 +812,7 @@
+         }
+         
+         val enabledScraperList = scrapersInRunOrder(
+-            enabledScrapers.first().filter { it.supportsType(mediaType) },
++            scrapersForRequest(tmdbId, mediaType),
+             priorityBingeGroup
+         )
+         
+@@ -837,7 +863,7 @@
+         priorityBingeGroup: String? = null,
+         preferredPluginOnly: Boolean = false
+     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = channelFlow {
+-        val enabledList = enabledScrapers.first().filter { it.supportsType(mediaType) }
++        val enabledList = scrapersForRequest(tmdbId, mediaType)
+         
+         if (enabledList.isEmpty() || !dataStore.pluginsEnabled.first()) {
+             return@channelFlow
+@@ -987,7 +1013,8 @@
          episode: Int?
      ): List<LocalScraperResult> {
          return try {
@@ -510,7 +595,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
              if (code.isNullOrBlank()) {
                  Log.w(TAG, "No code found for scraper: ${scraper.name}")
                  return emptyList()
-@@ -1007,7 +1025,13 @@
+@@ -1007,7 +1034,17 @@
                  // ignore
              }
  
@@ -522,10 +607,20 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
 +                        AlkoscanPluginContext(profile, AlkoscanPrivateCache(dataStore.alkoscanCacheFile(profile.sourceFingerprint, executionProfileId)))
 +                    }
 +            } else null
++            val imdbId = AlkoscanPluginUrls.imdbBaseId(tmdbId, mediaType)
++            if (AlkoscanPluginUrls.isImdbRequest(tmdbId) && (imdbId == null || alkoscan == null)) {
++                return emptyList()
++            }
              
              Log.d(TAG, "Executing scraper: ${scraper.name}")
              val results = withTimeoutOrNull(SCRAPER_TIMEOUT_MS) {
-@@ -1021,7 +1045,8 @@
+@@ -1016,12 +1053,13 @@
+                 withContext(pluginDispatcher) {
+                     runtime.executePlugin(
+                         code = code,
+-                        tmdbId = tmdbId,
++                        tmdbId = imdbId ?: tmdbId,
+                         mediaType = jsPluginMediaType(mediaType, scraper.supportedTypes, season, episode),
                          season = season,
                          episode = episode,
                          scraperId = scraper.id,
@@ -535,7 +630,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
                      )
                  }
              }
-@@ -1035,7 +1060,8 @@
+@@ -1035,7 +1073,8 @@
              results.map { it.copy(provider = scraper.name) }
  
          } catch (e: Exception) {
@@ -545,7 +640,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
              emptyList()
          }
      }
-@@ -1123,7 +1149,7 @@
+@@ -1123,7 +1162,7 @@
      private suspend fun fetchManifest(url: String): PluginManifest? = withContext(Dispatchers.IO) {
          try {
              val request = Request.Builder()
@@ -554,7 +649,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
                  .header("User-Agent", pluginUserAgent)
                  .header("Cache-Control", "no-cache")
                  .build()
-@@ -1149,7 +1175,7 @@
+@@ -1149,7 +1188,7 @@
          manifestUrl: String,
          scraperInfos: List<ScraperManifestInfo>
      ) = withContext(Dispatchers.IO) {
@@ -563,7 +658,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
          val manifestScraperIds = scraperInfos.mapTo(HashSet()) { "$repoId:${it.id}" }
          val existingScrapers = dataStore.scrapers.first().toMutableList()
          val existingRepoScrapers = existingScrapers.filter { it.repositoryId == repoId }
-@@ -1169,7 +1195,7 @@
+@@ -1169,7 +1208,7 @@
                  
                  // Check response size before downloading
                  val headRequest = Request.Builder()
@@ -572,7 +667,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
                      .head()
                      .header("Cache-Control", "no-cache")
                      .build()
-@@ -1185,7 +1211,7 @@
+@@ -1185,7 +1224,7 @@
                  
                  // Download code
                  val codeRequest = Request.Builder()
@@ -581,7 +676,7 @@ diff --git a/app/src/full/java/com/nuvio/tv/core/plugin/PluginManager.kt b/app/s
                      .header("User-Agent", pluginUserAgent)
                      .header("Cache-Control", "no-cache")
                      .build()
-@@ -1205,7 +1231,7 @@
+@@ -1205,7 +1244,7 @@
                          code.contains("[Hrefli]", ignoreCase = false)
                      Log.d(
                          TAG,
@@ -818,11 +913,14 @@ diff --git a/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTes
 new file mode 100644
 --- /dev/null
 +++ b/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,152 @@
 +package com.nuvio.tv.core.plugin
 +
 +import com.google.gson.JsonObject
 +import com.google.gson.JsonParser
++import com.nuvio.tv.domain.model.PluginRepository
++import com.nuvio.tv.domain.model.RepositoryType
++import com.nuvio.tv.domain.model.ScraperInfo
 +import org.junit.Assert.*
 +import org.junit.Test
 +
@@ -838,6 +936,11 @@ new file mode 100644
 +    }.toString()
 +    private fun url(value: String): String = base + "#alkoscan=" + value.toByteArray(Charsets.UTF_8)
 +        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
++    private fun configuredScraper(repositoryId: String = "fixture-repo") = ScraperInfo(
++        id = "$repositoryId:alkoscan", name = "Alkoscan", description = "Fixture", version = "0.1.1",
++        filename = "providers/alkoscan.js", supportedTypes = listOf("movie", "tv"), enabled = true,
++        manifestEnabled = true, logo = null, contentLanguage = emptyList(), repositoryId = repositoryId, formats = null
++    )
 +
 +    @Test fun `private configuration survives repository canonicalization but not the HTTP target`() {
 +        val privateUrl = url(profile())
@@ -903,6 +1006,65 @@ new file mode 100644
 +            assertEquals(1024 * 1024, AlkoscanPluginUrls.fetchLimit(value))
 +        }
 +    }
++
++    @Test fun `IMDb movie and episode requests preserve the base ID and reject ambiguous formats`() {
++        assertEquals("tt0133093", AlkoscanPluginUrls.imdbBaseId("tt0133093", "movie"))
++        assertEquals("tt0903747", AlkoscanPluginUrls.imdbBaseId("tt0903747:2:3", "series"))
++        assertEquals("tt0903747", AlkoscanPluginUrls.imdbBaseId("tt0903747:0:1", "tv"))
++        for (invalid in listOf("tt0133093:1:1", "tt0133093/1/1", "tt0133093?x=1", "tt123", "TT0133093", "603", "tmdb:603", "kitsu:123")) {
++            assertNull(AlkoscanPluginUrls.imdbBaseId(invalid, "movie"))
++        }
++        for (invalid in listOf("tt0903747:2", "tt0903747:two:3", "tt0903747:2:3:4")) {
++            assertNull(AlkoscanPluginUrls.imdbBaseId(invalid, "series"))
++        }
++        assertNull(AlkoscanPluginUrls.imdbBaseId("tt0903747", "anime"))
++    }
++
++    @Test fun `the raw IMDb route is exclusive to an enabled configured Alkoscan JavaScript provider`() {
++        val repository = PluginRepository("fixture-repo", "Alkoscan", url(profile()))
++        val scraper = configuredScraper(repository.id)
++        fun route(candidate: ScraperInfo = scraper, repo: PluginRepository? = repository) =
++            AlkoscanPluginUrls.configuredImdbId("tt0903747:2:3", "series", candidate, repo)
++        assertEquals("tt0903747", route())
++        assertNull(route(scraper.copy(id = "fixture-repo:other")))
++        assertNull(route(scraper.copy(type = RepositoryType.EXTERNAL_DEX)))
++        assertNull(route(scraper.copy(enabled = false)))
++        assertNull(route(scraper.copy(manifestEnabled = false)))
++        assertNull(route(scraper.copy(supportedTypes = listOf("movie"))))
++        assertNull(route(repo = repository.copy(enabled = false)))
++        assertNull(route(repo = repository.copy(type = RepositoryType.EXTERNAL_DEX)))
++        assertNull(route(repo = repository.copy(id = "different-profile-repository")))
++        assertNull(route(repo = repository.copy(url = base)))
++        assertNull(route(repo = null))
++    }
++
++    @Test fun `playback sessions change with preferences or debrid access while catalogue source identity stays stable`() {
++        val original = PluginRepository("fixture-repo", "Alkoscan", url(profile()))
++        val preferences = original.copy(url = url(profile {
++            add("preferences", JsonObject().apply { addProperty("displayMode", "direct") })
++        }))
++        val access = original.copy(url = url(profile { addProperty("allDebridApiKey", "fixture-new-debrid-access") }))
++        fun streamKey(repository: PluginRepository) = AlkoscanPluginUrls.streamProfileFingerprint(listOf(configuredScraper()), listOf(repository))!!
++        assertNotEquals(streamKey(original), streamKey(preferences))
++        assertNotEquals(streamKey(original), streamKey(access))
++        assertEquals(64, streamKey(original).length)
++        assertFalse(streamKey(original).contains("fixture-private-debrid-key"))
++        val catalogueKey = AlkoscanPluginProfile.parse(original.url)!!.sourceFingerprint
++        assertEquals(catalogueKey, AlkoscanPluginProfile.parse(preferences.url)!!.sourceFingerprint)
++        assertEquals(catalogueKey, AlkoscanPluginProfile.parse(access.url)!!.sourceFingerprint)
++    }
++
++    @Test fun `unrelated and inactive providers do not add private profile state to the playback session`() {
++        val original = PluginRepository("fixture-repo", "Alkoscan", url(profile()))
++        val other = PluginRepository("other-repo", "Other", "https://example.invalid/other/manifest.json#fixture-other")
++        val scrapers = listOf(configuredScraper(), configuredScraper("other-repo").copy(id = "other-repo:other"))
++        val originalKey = AlkoscanPluginUrls.streamProfileFingerprint(scrapers, listOf(original, other))
++        assertNotNull(originalKey)
++        assertEquals(originalKey, AlkoscanPluginUrls.streamProfileFingerprint(scrapers, listOf(original, other.copy(url = "https://example.invalid/changed"))))
++        assertNull(AlkoscanPluginUrls.streamProfileFingerprint(scrapers, listOf(original.copy(enabled = false), other)))
++        assertNull(AlkoscanPluginUrls.streamProfileFingerprint(scrapers, listOf(original.copy(url = base), other)))
++        assertNull(AlkoscanPluginUrls.streamProfileFingerprint(scrapers.drop(1), listOf(original, other)))
++    }
 +}
 diff --git a/app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt b/app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt
 new file mode 100644
@@ -938,3 +1100,66 @@ new file mode 100644
 +        }
 +    }
 +}
+diff --git a/app/src/main/java/com/nuvio/tv/data/repository/StreamRepositoryImpl.kt b/app/src/main/java/com/nuvio/tv/data/repository/StreamRepositoryImpl.kt
+--- a/app/src/main/java/com/nuvio/tv/data/repository/StreamRepositoryImpl.kt
++++ b/app/src/main/java/com/nuvio/tv/data/repository/StreamRepositoryImpl.kt
+@@ -8,6 +8,7 @@
+ import com.nuvio.tv.core.debrid.DebridStreamPresentation
+ import com.nuvio.tv.core.debrid.LocalDebridAvailabilityService
+ import com.nuvio.tv.core.plugin.PluginManager
++import com.nuvio.tv.core.plugin.AlkoscanPluginUrls
+ import com.nuvio.tv.domain.model.pluginBingeGroup
+ import com.nuvio.tv.core.plugin.resolvePluginSeasonEpisode
+ import com.nuvio.tv.core.profile.ProfileManager
+@@ -226,7 +227,8 @@
+             val pluginsEnabled = pluginManager.pluginsEnabled.first()
+             val enabledScrapers = if (pluginsEnabled) pluginManager.enabledScrapers.first() else emptyList()
+             val groupPluginsByRepository = pluginsEnabled && pluginManager.groupStreamsByRepository.first()
+-            val pluginRepositories = if (groupPluginsByRepository) pluginManager.repositories.first() else emptyList()
++            val hasAlkoscan = enabledScrapers.any { AlkoscanPluginUrls.isProvider(it.id) }
++            val pluginRepositories = if (groupPluginsByRepository || hasAlkoscan) pluginManager.repositories.first() else emptyList()
+             val debridSettings = debridSettingsDataStore.settings.first()
+             // Reading the sources decrypts them with the keystore: keep it off the collector's thread.
+             val usenetSources = withContext(Dispatchers.IO) { runCatching { usenetSourceSettings.read(profileId) } }
+@@ -411,6 +413,9 @@
+                         val tmdbId = tmdbService.ensureTmdbId(videoId, type)
+                         Log.d(TAG, "Video ID: $videoId -> TMDB ID: $tmdbId (type: $type)")
+                         val pluginRequest = buildPluginRequest(tmdbId, type, videoId)
++                            ?: configuredAlkoscanImdbId(videoId, type)?.let { imdbId ->
++                                PluginRequest(imdbId, normalizeTmdbPluginType(type), "IMDB")
++                            }
+                             ?: return@launch
+                         val (pluginSeason, pluginEpisode) = resolvePluginSeasonEpisode(
+                             videoId = videoId,
+@@ -517,8 +522,14 @@
+         }
+         if (groupPluginsByRepository) {
+             pluginRepositories.forEach { repository ->
+-                append("|repo:").append(repository)
+-            }
++                val publicRepository = if (repository.url.substringAfter('#', "").startsWith("alkoscan=")) {
++                    repository.copy(url = AlkoscanPluginUrls.withoutFragment(repository.url))
++                } else repository
++                append("|repo:").append(publicRepository)
++            }
++        }
++        AlkoscanPluginUrls.streamProfileFingerprint(enabledScrapers, pluginRepositories)?.let { fingerprint ->
++            append("|alkoscan-profile:").append(fingerprint)
+         }
+         append("|debrid:").append(debridPresentationConfiguration)
+         append("|usenet:").append(usenetConfiguration)
+@@ -562,6 +573,14 @@
+             mediaType = type.lowercase(),
+             source = videoId.substringBefore(":").uppercase()
+         )
++    }
++
++    private suspend fun configuredAlkoscanImdbId(videoId: String, type: String): String? {
++        if (AlkoscanPluginUrls.imdbBaseId(videoId, type) == null) return null
++        val repositories = pluginManager.repositories.first().associateBy { it.id }
++        return pluginManager.enabledScrapers.first().firstNotNullOfOrNull { scraper ->
++            AlkoscanPluginUrls.configuredImdbId(videoId, type, scraper, repositories[scraper.repositoryId])
++        }
+     }
+ 
+     private fun normalizeTmdbPluginType(type: String): String {

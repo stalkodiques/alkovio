@@ -788,6 +788,15 @@ class PluginManager @Inject constructor(
         )
     }
 
+    private suspend fun scrapersForRequest(id: String, mediaType: String): List<ScraperInfo> {
+        val candidates = enabledScrapers.first().filter { it.supportsType(mediaType) }
+        if (!AlkoscanPluginUrls.isImdbRequest(id)) return candidates
+        val repositories = dataStore.repositories.first().associateBy { it.id }
+        return candidates.filter { scraper ->
+            AlkoscanPluginUrls.configuredImdbId(id, mediaType, scraper, repositories[scraper.repositoryId]) != null
+        }
+    }
+
     /**
      * Execute all enabled scrapers for a given media
      */
@@ -803,7 +812,7 @@ class PluginManager @Inject constructor(
         }
         
         val enabledScraperList = scrapersInRunOrder(
-            enabledScrapers.first().filter { it.supportsType(mediaType) },
+            scrapersForRequest(tmdbId, mediaType),
             priorityBingeGroup
         )
         
@@ -854,7 +863,7 @@ class PluginManager @Inject constructor(
         priorityBingeGroup: String? = null,
         preferredPluginOnly: Boolean = false
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = channelFlow {
-        val enabledList = enabledScrapers.first().filter { it.supportsType(mediaType) }
+        val enabledList = scrapersForRequest(tmdbId, mediaType)
         
         if (enabledList.isEmpty() || !dataStore.pluginsEnabled.first()) {
             return@channelFlow
@@ -1032,6 +1041,10 @@ class PluginManager @Inject constructor(
                         AlkoscanPluginContext(profile, AlkoscanPrivateCache(dataStore.alkoscanCacheFile(profile.sourceFingerprint, executionProfileId)))
                     }
             } else null
+            val imdbId = AlkoscanPluginUrls.imdbBaseId(tmdbId, mediaType)
+            if (AlkoscanPluginUrls.isImdbRequest(tmdbId) && (imdbId == null || alkoscan == null)) {
+                return emptyList()
+            }
             
             Log.d(TAG, "Executing scraper: ${scraper.name}")
             val results = withTimeoutOrNull(SCRAPER_TIMEOUT_MS) {
@@ -1040,7 +1053,7 @@ class PluginManager @Inject constructor(
                 withContext(pluginDispatcher) {
                     runtime.executePlugin(
                         code = code,
-                        tmdbId = tmdbId,
+                        tmdbId = imdbId ?: tmdbId,
                         mediaType = jsPluginMediaType(mediaType, scraper.supportedTypes, season, episode),
                         season = season,
                         episode = episode,

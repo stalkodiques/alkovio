@@ -8,6 +8,7 @@ import com.nuvio.tv.core.plugin.PluginProviderPlayStat
 import com.nuvio.tv.core.plugin.pluginProviderPlayStats
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.domain.model.PluginRepository
+import com.nuvio.tv.domain.model.RepositoryType
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
@@ -56,7 +57,7 @@ class PluginDataStore @Inject constructor(
         return try {
             preferences[repositoriesKey]?.let { json ->
                 moshi.adapter<List<PluginRepository>>(repoListType).fromJson(json)
-                    ?.firstOrNull { it.id == repositoryId }?.url
+                    ?.firstOrNull { it.id == repositoryId && it.enabled && it.type == RepositoryType.NUVIO_JS }?.url
             }
         } catch (_: Exception) { null }
     }

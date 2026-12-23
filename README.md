@@ -33,7 +33,7 @@ Le catalogue téléchargé reste dans le stockage privé de chaque appareil. Il 
 
 ## Limites du prototype
 
-- Recherche depuis un identifiant TMDb fourni par Nuvio ; pas de correspondance par titre ou identifiant IMDb.
+- Recherche depuis un identifiant TMDb ou IMDb fourni par Nuvio ; correspondance IMDb par Cinemeta public sans clé TMDb. Les correspondances par titre et les autres identifiants ne sont pas ajoutés.
 - Pas encore de rangées de catalogue par Paste dans le contrat des scripts JavaScript. Elles appartiennent à l’ancien addon serveur.
 - Cinq déblocages AllDebrid au maximum par recherche ; Direct prend exactement le premier lien après filtrage et tri, sans essayer une autre version si ce lien échoue.
 - 32 index, 128 Pastes distincts, 10 Mo de texte par Paste et cache privé limité à 64 Mo. Voir les limites précises dans le README du plugin.
@@ -53,6 +53,6 @@ npm test
 
 Les tests du plugin emploient des VM, des profils fictifs et des réponses HTTP simulées ; ils couvrent le cache, les filtres, le déblocage, les shims URL et l’absence de clés dans les erreurs. Les tests de liaison Nuvio simulent le PIN et les mises à jour de la seule entrée concernée. Ils ne valident pas une authentification, une synchronisation ou une lecture sur un appareil réel.
 
-Les instructions de compilation et les limites de validation natives sont dans les README des adaptations. Les constructions TV et Mobile sont en cours de vérification ; Desktop n’a pas encore de compilation annoncée dans cette publication initiale. Un workflow TV, s’il est fourni dans `.github/workflows`, doit être déclenché manuellement et ne remplace pas les essais sur box.
+Les instructions de compilation et les limites de validation natives sont dans les README des adaptations. Les trois clients ont une première construction réussie ; les derniers correctifs IMDb et de cache des résultats font l’objet d’une nouvelle passe. Le workflow Full clients construit les trois plateformes après modification de leurs sources et permet aussi un lancement manuel. Il ne remplace pas les essais sur box, téléphone et PC.
 
 Les correctifs conservent leurs références aux commits amont et leurs licences dans les dossiers correspondants. Aucune clé de signature officielle, dépendance installée, configuration locale, session, export de Paste ou cache personnel n’est inclus.

@@ -14,7 +14,7 @@ L’envoi met à jour uniquement l’entrée de ce dépôt, sans remplacer la li
 
 Chaque appareil télécharge ses propres index/Pastes à la première recherche. La copie est réutilisée douze heures ; la prochaine recherche après expiration tente une mise à jour. Une panne conserve la dernière copie complète. Il n’y a pas de tâche de téléchargement lorsque l’application est fermée. Internet reste nécessaire pour les Pastes, la synchronisation du compte, AllDebrid et les vidéos ; aucun serveur Alkoscan permanent n’est nécessaire.
 
-Le prototype fournit des **sources depuis les affiches Nuvio avec identifiant TMDb**. Il n’ajoute pas encore les rangées de catalogue par Paste de l’addon serveur. Il limite les déblocages à cinq versions par recherche ; Direct prend exactement le premier lien après filtrage/tri, sans repli. Voir les limites détaillées dans `../nuvio-plugin/README.md`.
+Le prototype fournit des **sources depuis les affiches Nuvio avec identifiant TMDb ou IMDb**. Les identifiants IMDb sont rapprochés de TMDb à partir des métadonnées publiques de Cinemeta, sans clé TMDb. Il n’ajoute pas encore les rangées de catalogue par Paste de l’addon serveur. Il limite les déblocages à cinq versions par recherche ; Direct prend exactement le premier lien après filtrage/tri, sans repli. Voir les limites détaillées dans `../nuvio-plugin/README.md`.
 
 ## Isolation des applications de test
 

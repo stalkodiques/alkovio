@@ -8,7 +8,7 @@ Cette livraison ajoute un configurateur pour le prototype `../nuvio-plugin`, des
 
 Le lien privé contient les accès et préférences dans son fragment, sous une forme encodée, sans chiffrement. Il est stocké dans le profil du compte Nuvio et ne doit pas être publié. Les clients adaptés retirent le fragment avant de télécharger les fichiers publics. Le compte Nuvio et le PIN d’un profil protégé restent nécessaires à l’envoi ; la copie manuelle permet une installation dans les réglages des **plugins JavaScript** de chaque version adaptée.
 
-Le prototype fournit des sources depuis les affiches avec identifiant TMDb, au maximum cinq versions et un cache réutilisé douze heures puis actualisé à la prochaine recherche. Il ne propose pas encore les rangées par Paste. Les détails, sources et contrôles natifs se trouvent dans `../nuvio-full-adaptations/README.md` et `../nuvio-plugin/README.md`. Les instructions suivantes concernent l’addon serveur existant, dont le PC hôte doit rester accessible.
+Le prototype fournit des sources depuis les affiches avec identifiant TMDb ou IMDb (conversion publique Cinemeta sans clé TMDb), au maximum cinq versions et un cache réutilisé douze heures puis actualisé à la prochaine recherche. Il ne propose pas encore les rangées par Paste. Les détails, sources et contrôles natifs se trouvent dans `../nuvio-full-adaptations/README.md` et `../nuvio-plugin/README.md`. Les instructions suivantes concernent l’addon serveur existant, dont le PC hôte doit rester accessible.
 
 ## Démarrer et régler l’addon
 

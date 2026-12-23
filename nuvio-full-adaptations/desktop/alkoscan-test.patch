@@ -1,3 +1,215 @@
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheIdentity.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheIdentity.kt
+new file mode 100644
+--- /dev/null
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheIdentity.kt
+@@ -0,0 +1,42 @@
++package com.nuvio.app.features.plugins
++
++import com.nuvio.app.core.auth.AuthRepository
++import com.nuvio.app.core.auth.AuthState
++import com.nuvio.app.core.network.ServerConfigurationRepository
++import com.nuvio.app.features.usenet.UsenetText
++
++/** Hash even a malformed marked fragment: no private URL belongs in a stream group id. */
++internal fun alkoscanRepositoryStreamFingerprint(repositoryUrl: String): String? =
++    if (repositoryUrl.contains("#alkoscan=", ignoreCase = true)) {
++        UsenetText.sha256Hex(repositoryUrl)
++    } else null
++
++internal fun PluginScraper.streamCacheIdentity(): String =
++    alkoscanRepositoryStreamFingerprint(repositoryUrl)?.let { repositoryFingerprint ->
++        "alkoscan:$repositoryFingerprint:${UsenetText.sha256Hex("$id\u0000$version")}"
++    } ?: id
++
++/** The screen and shared search use the same captured configuration/account/profile key. */
++internal fun PluginsUiState.alkoscanStreamConfigurationKey(profileId: Int, accountScope: String? = null): String? {
++    val privateRepositories = (repositories.map { it.manifestUrl } + scrapers.map { it.repositoryUrl })
++        .mapNotNull(::alkoscanRepositoryStreamFingerprint).distinct().sorted()
++    if (privateRepositories.isEmpty()) return null
++    val scope = accountScope ?: buildString {
++        append(ServerConfigurationRepository.active.value.backendUrl)
++        append('\u0000')
++        append((AuthRepository.state.value as? AuthState.Authenticated)?.userId.orEmpty())
++    }
++    val configuration = buildString {
++        append(scope); append('\u0000'); append(profileId); append('\u0000'); append(pluginsEnabled)
++        privateRepositories.forEach { append('\u0000'); append(it) }
++        scrapers.filter { alkoscanRepositoryStreamFingerprint(it.repositoryUrl) != null }
++            .sortedBy { it.id }.forEach { scraper ->
++                append('\u0000'); append(scraper.streamCacheIdentity())
++                append(':'); append(scraper.enabled); append(':'); append(scraper.manifestEnabled)
++            }
++    }
++    return UsenetText.sha256Hex(configuration)
++}
++
++internal fun alkoscanScreenRequestKey(original: String, configurationKey: String?): String =
++    if (configurationKey == null) original else "$original::alkoscan=$configurationKey"
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamFetchSupport.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamFetchSupport.kt
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamFetchSupport.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamFetchSupport.kt
+@@ -5,6 +5,8 @@
+ import com.nuvio.app.features.plugins.PluginRepositoryItem
+ import com.nuvio.app.features.plugins.PluginRuntimeResult
+ import com.nuvio.app.features.plugins.PluginScraper
++import com.nuvio.app.features.plugins.alkoscanRepositoryStreamFingerprint
++import com.nuvio.app.features.plugins.streamCacheIdentity
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.runBlocking
+ import nuvio.composeapp.generated.resources.Res
+@@ -44,7 +46,7 @@
+     if (!groupByRepository) {
+         return map { scraper ->
+             PluginProviderGroup(
+-                addonId = "plugin:${scraper.id}",
++                addonId = "plugin:${scraper.streamCacheIdentity()}",
+                 addonName = scraper.name,
+                 scrapers = listOf(scraper),
+             )
+@@ -55,7 +57,8 @@
+     return groupBy { it.repositoryUrl }
+         .map { (repositoryUrl, scrapers) ->
+             PluginProviderGroup(
+-                addonId = "plugin-repo:${repositoryUrl.lowercase()}",
++                addonId = alkoscanRepositoryStreamFingerprint(repositoryUrl)?.let { "plugin-repo:alkoscan:$it" }
++                    ?: "plugin-repo:${repositoryUrl.lowercase()}",
+                 addonName = repoNameByUrl[repositoryUrl].orEmpty().ifBlank { repositoryUrl.fallbackRepositoryLabel() },
+                 scrapers = scrapers.sortedBy { it.name.lowercase() },
+             )
+@@ -149,7 +152,7 @@
+     )
+ 
+ private fun String.fallbackRepositoryLabel(): String {
+-    val withoutQuery = substringBefore("?")
++    val withoutQuery = substringBefore('#').substringBefore("?")
+     val withoutManifest = withoutQuery.removeSuffix("/manifest.json")
+     val host = withoutManifest.substringAfter("://", withoutManifest).substringBefore('/')
+     return host.ifBlank {
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamSearchSessions.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamSearchSessions.kt
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamSearchSessions.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamSearchSessions.kt
+@@ -6,6 +6,7 @@
+ import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
+ import com.nuvio.app.features.plugins.PluginRepository
+ import com.nuvio.app.features.plugins.pluginContentId
++import com.nuvio.app.features.plugins.streamCacheIdentity
+ import com.nuvio.app.features.servers.ServerStreamSource
+ import com.nuvio.app.features.usenet.UsenetStreamSource
+ import kotlinx.coroutines.CoroutineScope
+@@ -52,6 +53,8 @@
+     val usenetSource: UsenetStreamSource? = null,
+     /** The debrid account streams are checked with, as the checked streams are kept with the search. */
+     val debridConfiguration: String = LocalDebridAvailabilityService.cacheCheckConfiguration(),
++    /** Captured before asynchronous work; private URL contents never enter this key. */
++    val alkoscanConfigurationKey: String? = null,
+ ) {
+     val totalTasks: Int
+         get() = streamAddons.size + serverSources.size + pluginProviderGroups.sumOf { it.scrapers.size } +
+@@ -64,9 +67,10 @@
+             serverSources.forEach { add("server:${it.addonId}") }
+             usenetSource?.let { add("usenet:${it.configurationKey}") }
+             pluginProviderGroups.forEach { group ->
+-                add("plugin:${group.addonId}:${group.scrapers.joinToString(",") { it.id }}")
++                add("plugin:${group.addonId}:${group.scrapers.joinToString(",") { it.streamCacheIdentity() }}")
+             }
+             add("debrid:$debridConfiguration")
++            alkoscanConfigurationKey?.let { add("alkoscan:$it") }
+         }.joinToString("|")
+ }
+ 
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsRepository.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsRepository.kt
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsRepository.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/streams/StreamsRepository.kt
+@@ -12,6 +12,8 @@
+ import com.nuvio.app.features.plugins.PluginRepository
+ import com.nuvio.app.features.profiles.ProfileRepository
+ import com.nuvio.app.features.plugins.PluginsUiState
++import com.nuvio.app.features.plugins.alkoscanScreenRequestKey
++import com.nuvio.app.features.plugins.alkoscanStreamConfigurationKey
+ import com.nuvio.app.features.servers.ServerStreams
+ import com.nuvio.app.features.usenet.BuiltInUsenetOrder
+ import com.nuvio.app.features.usenet.UsenetPlayback
+@@ -87,6 +89,7 @@
+     }
+ 
+     private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, forceRefresh: Boolean) {
++        val requestProfileId = ProfileRepository.activeProfileId
+         val pluginUiState = if (AppFeaturePolicy.pluginsEnabled) {
+             PluginRepository.initialize()
+             PluginRepository.uiState.value
+@@ -100,7 +103,8 @@
+             episode = episode,
+             manualSelection = manualSelection,
+         )
+-        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
++        val alkoscanConfigurationKey = pluginUiState.alkoscanStreamConfigurationKey(requestProfileId)
++        val requestKey = alkoscanScreenRequestKey("$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}", alkoscanConfigurationKey)
+         val currentState = _uiState.value
+         if (
+             !forceRefresh &&
+@@ -242,6 +246,7 @@
+             serverSources = serverSources,
+             pluginProviderGroups = pluginProviderGroups,
+             usenetSource = usenetSource,
++            alkoscanConfigurationKey = alkoscanConfigurationKey,
+         )
+         // Built-in Usenet is listed where it was placed among the addons, and counts as one for auto-play.
+         val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
+@@ -468,7 +473,7 @@
+             }
+ 
+             StreamSearchSessions.search(
+-                profileId = ProfileRepository.activeProfileId,
++                profileId = if (alkoscanConfigurationKey != null) requestProfileId else ProfileRepository.activeProfileId,
+                 targets = searchTargets,
+                 forceRefresh = forceRefresh,
+             ).collect { completion ->
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerStreamsRepository.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerStreamsRepository.kt
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerStreamsRepository.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerStreamsRepository.kt
+@@ -11,6 +11,8 @@
+ import com.nuvio.app.features.plugins.PluginRepository
+ import com.nuvio.app.features.profiles.ProfileRepository
+ import com.nuvio.app.features.plugins.PluginsUiState
++import com.nuvio.app.features.plugins.alkoscanScreenRequestKey
++import com.nuvio.app.features.plugins.alkoscanStreamConfigurationKey
+ import com.nuvio.app.features.servers.ServerStreams
+ import com.nuvio.app.features.streams.AddonStreamGroup
+ import com.nuvio.app.features.streams.DeferredStreamBadges
+@@ -226,13 +228,15 @@
+         badgesHolder: () -> DeferredStreamBadges?,
+         setBadges: (DeferredStreamBadges?) -> Unit,
+     ) {
++        val requestProfileId = ProfileRepository.activeProfileId
+         val pluginUiState = if (AppFeaturePolicy.pluginsEnabled) {
+             PluginRepository.initialize()
+             PluginRepository.uiState.value
+         } else {
+             PluginsUiState(pluginsEnabled = false)
+         }
+-        val requestKey = "$type::$videoId::$season::$episode::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
++        val alkoscanConfigurationKey = pluginUiState.alkoscanStreamConfigurationKey(requestProfileId)
++        val requestKey = alkoscanScreenRequestKey("$type::$videoId::$season::$episode::pluginsGrouped=${pluginUiState.groupStreamsByRepository}", alkoscanConfigurationKey)
+         PluginRepository.setLocalPluginSearchPaused(false)
+         val current = stateFlow.value
+         val cachedKey = requestKeyHolder()
+@@ -338,6 +342,7 @@
+             serverSources = serverSources,
+             pluginProviderGroups = pluginProviderGroups,
+             usenetSource = usenetSource,
++            alkoscanConfigurationKey = alkoscanConfigurationKey,
+         )
+         val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
+             addonNames = streamAddons.map { it.addonName },
+@@ -427,7 +432,7 @@
+             }
+ 
+             StreamSearchSessions.search(
+-                profileId = ProfileRepository.activeProfileId,
++                profileId = if (alkoscanConfigurationKey != null) requestProfileId else ProfileRepository.activeProfileId,
+                 targets = searchTargets,
+                 forceRefresh = forceRefresh,
+             ).collect { completion ->
 diff --git a/composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfile.kt b/composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfile.kt
 new file mode 100644
 --- /dev/null
@@ -1143,4 +1355,134 @@ new file mode 100644
 +            assertNull(store.load(1, namespace))
 +        } finally { root.deleteRecursively() }
 +    }
++}
+diff --git a/composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheTest.kt b/composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheTest.kt
+new file mode 100644
+--- /dev/null
++++ b/composeApp/src/desktopTest/kotlin/com/nuvio/app/features/plugins/AlkoscanStreamCacheTest.kt
+@@ -0,0 +1,125 @@
++package com.nuvio.app.features.plugins
++
++import com.nuvio.app.features.servers.ServerStreamSource
++import com.nuvio.app.features.streams.PluginProviderGroup
++import com.nuvio.app.features.streams.StreamItem
++import com.nuvio.app.features.streams.StreamSearchSessions
++import com.nuvio.app.features.streams.StreamSearchTargets
++import com.nuvio.app.features.streams.toPluginProviderGroups
++import kotlinx.coroutines.flow.toList
++import kotlinx.coroutines.runBlocking
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertNotEquals
++import kotlin.test.assertNotNull
++import kotlin.test.assertNull
++
++class AlkoscanStreamCacheTest {
++    private val base = "https://plugins.example/manifest.json"
++    private fun url(mode: String = "direct", key: String = "fixture-account-one"): String {
++        val profile = """{"version":1,"pastes":["test-paste"],"preferences":{"displayMode":"$mode"},"allDebridApiKey":"$key"}"""
++        return base + "#alkoscan=" + profile.encodeToByteArray().joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
++    }
++    private fun scraper(repository: String) = PluginScraper(
++        id = "alkoscan:stable-base:alkoscan", repositoryUrl = repository, name = "Alkoscan", description = "",
++        version = "0.1.1", filename = "providers/alkoscan.js", supportedTypes = listOf("movie"),
++        enabled = true, manifestEnabled = true, code = "fixture",
++    )
++    private fun state(repository: String) = PluginsUiState(
++        repositories = listOf(PluginRepositoryItem(repository, "Alkoscan")), scrapers = listOf(scraper(repository)),
++    )
++
++    @Test fun screenKeysChangeForPreferencesCredentialsProfileAndAccount() {
++        val first = state(url()).alkoscanStreamConfigurationKey(1, "fixture-nuvio-one")
++        val changedPreferences = state(url("compact")).alkoscanStreamConfigurationKey(1, "fixture-nuvio-one")
++        val changedCredentials = state(url(key = "fixture-account-two")).alkoscanStreamConfigurationKey(1, "fixture-nuvio-one")
++        val changedProfile = state(url()).alkoscanStreamConfigurationKey(2, "fixture-nuvio-one")
++        val changedAccount = state(url()).alkoscanStreamConfigurationKey(1, "fixture-nuvio-two")
++        val keys = listOf(first, changedPreferences, changedCredentials, changedProfile, changedAccount)
++        assertEquals(5, keys.distinct().size)
++        for (key in keys) {
++            assertNotNull(key)
++            assertEquals(64, key.length)
++            val screen = alkoscanScreenRequestKey("same-title-and-panel", key)
++            assertFalse(screen.contains("fixture-account"))
++            assertFalse(screen.contains("#alkoscan="))
++        }
++        assertEquals(5, keys.map { alkoscanScreenRequestKey("same-title-and-panel", it) }.distinct().size)
++        // Stream invalidation does not change the provider's source/catalog namespace.
++        assertEquals(AlkoscanPluginProfile.scraperId(url(), "alkoscan"), AlkoscanPluginProfile.scraperId(url("compact"), "alkoscan"))
++    }
++
++    @Test fun privateGroupIdsStayOpaqueIncludingMalformedMarkedUrls() {
++        for (privateUrl in listOf(url(), "not-a-url#AlKoScAn=fixture-private-fragment", "not-a-url#other#alkoscan=fixture-private-fragment")) {
++            for (grouped in listOf(false, true)) {
++                val group = listOf(scraper(privateUrl)).toPluginProviderGroups(emptyList(), grouped).single()
++                assertFalse(group.addonId.contains("#"))
++                assertFalse(group.addonId.contains("fixture-private-fragment"))
++                assertFalse(group.addonId.contains(privateUrl.substringAfter('#')))
++                assertFalse(group.addonName.contains("#"))
++            }
++        }
++        for (grouped in listOf(false, true)) {
++            val first = listOf(scraper(url())).toPluginProviderGroups(emptyList(), grouped).single()
++            val second = listOf(scraper(url("compact"))).toPluginProviderGroups(emptyList(), grouped).single()
++            assertNotEquals(first.addonId, second.addonId)
++        }
++    }
++
++    @Test fun unrelatedProvidersKeepTheirExistingKeysAndGroupIds() {
++        val ordinary = scraper(base).copy(id = "ordinary:provider", name = "Ordinary")
++        assertEquals(ordinary.id, ordinary.streamCacheIdentity())
++        assertNull(state(base).alkoscanStreamConfigurationKey(1, "fixture-nuvio-one"))
++        assertEquals("unchanged", alkoscanScreenRequestKey("unchanged", null))
++        assertEquals("plugin:ordinary:provider", listOf(ordinary).toPluginProviderGroups(emptyList(), false).single().addonId)
++        assertEquals("plugin-repo:$base", listOf(ordinary).toPluginProviderGroups(emptyList(), true).single().addonId)
++    }
++
++    @Test fun warmSharedResultsAreInvalidatedWhenSettingsOrProfileChange() = runBlocking {
++        StreamSearchSessions.clear()
++        var loads = 0
++        suspend fun search(repository: String, profile: Int = 1, account: String = "fixture-nuvio-one") {
++            val configuration = state(repository).alkoscanStreamConfigurationKey(profile, account)
++            val targets = targets(configuration) { ++loads }
++            StreamSearchSessions.search(profile, targets, forceRefresh = false).toList()
++        }
++        try {
++            search(url()); search(url())
++            assertEquals(1, loads)
++            search(url("compact"))
++            assertEquals(2, loads)
++            search(url("compact", "fixture-account-two"))
++            assertEquals(3, loads)
++            search(url("compact", "fixture-account-two"), profile = 2)
++            assertEquals(4, loads)
++            search(url("compact", "fixture-account-two"), profile = 2, account = "fixture-nuvio-two")
++            assertEquals(5, loads)
++        } finally { StreamSearchSessions.clear() }
++    }
++
++    @Test fun sharedSearchAlsoTracksOpaqueProviderGroupIdentities() = runBlocking {
++        StreamSearchSessions.clear()
++        var loads = 0
++        suspend fun search(repository: String) {
++            // Only the fake server executes: this test exercises the real shared-result cache.
++            val group = listOf(scraper(repository)).toPluginProviderGroups(emptyList(), false).single().copy(scrapers = emptyList())
++            StreamSearchSessions.search(1, targets(null, listOf(group)) { ++loads }, forceRefresh = false).toList()
++        }
++        try {
++            search(url()); search(url())
++            assertEquals(1, loads)
++            search(url("compact"))
++            assertEquals(2, loads)
++        } finally { StreamSearchSessions.clear() }
++    }
++
++    private fun targets(configuration: String?, groups: List<PluginProviderGroup> = emptyList(), load: () -> Unit) = StreamSearchTargets(
++        type = "movie", videoId = "tmdb:603", season = null, episode = null, streamAddons = emptyList(),
++        serverSources = listOf(ServerStreamSource("server:fixture", "Fixture", false) {
++            load()
++            listOf(StreamItem(name = "Fixture", url = "https://example.com/fixture.mkv", addonName = "Fixture", addonId = "server:fixture"))
++        }),
++        pluginProviderGroups = groups, debridConfiguration = "fixture-debrid", alkoscanConfigurationKey = configuration,
++    )
 +}

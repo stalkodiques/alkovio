@@ -8,6 +8,8 @@ Le dépôt peut être ajouté avec le fragment privé `#alkoscan=<JSON UTF-8 enc
 
 Le provider `alkoscan` reçoit `globalThis.ALKOSCAN_PROFILE` et `globalThis.ALKOSCAN_CACHE.read()/write(texte)`. Le cache natif est propre au compte, au profil et au dépôt, borné à 64 000 000 octets UTF-8 et remplacé atomiquement. Les opérations interrompues ne remplacent pas le dernier cache complet. Les changements de compte ou de profil annulent les opérations en cours. Les contrôles de source et les 12 heures de validité sont gérés par le script Alkoscan ; l’application fermée ne lance pas de mise à jour programmée.
 
+Les caches mémoire de liens du client prennent aussi en compte une empreinte opaque du profil privé et le profil Nuvio capturé avant la recherche. Un changement de préférences, d’accès AllDebrid ou de compte invalide ces résultats, y compris dans les panneaux du lecteur. Les identifiants de groupe ne contiennent jamais le fragment Alkoscan, même si ce fragment est malformé. Cette invalidation conserve le namespace du catalogue Paste et sa durée de 12 heures. Les clés des autres fournisseurs restent inchangées en l’absence d’Alkoscan.
+
 Les plafonds réseau supplémentaires sont réservés au contexte Alkoscan : 10 000 000 octets pour les pastes bruts HTTPS sur le domaine exact, 64 000 000 pour leur enveloppe JSON `api.php`. Les autres requêtes gardent la limite normale de 1 Mio. Les URLs privées et les arguments des logs du provider ne sont pas affichés.
 
 Depuis un environnement JDK 25 / Android SDK correspondant aux versions amont (compileSdk 37, minor 1), les tâches ciblées sont :
