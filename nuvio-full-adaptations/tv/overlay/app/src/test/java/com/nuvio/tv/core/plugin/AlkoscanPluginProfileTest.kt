@@ -62,7 +62,11 @@ class AlkoscanPluginProfileTest {
     @Test fun `catalog identity ignores playback preferences and debrid credentials but follows sources and Paste access`() {
         fun fingerprint(change: JsonObject.() -> Unit = {}): String = AlkoscanPluginProfile.parse(url(profile(change)))!!.sourceFingerprint
         val original = fingerprint()
-        assertEquals(original, fingerprint { addProperty("allDebridApiKey", "fixture-replacement-debrid-key"); addProperty("maxStreams", 9); add("preferences", JsonObject().apply { addProperty("displayMode", "direct") })
+        assertEquals(original, fingerprint {
+            addProperty("allDebridApiKey", "fixture-replacement-debrid-key")
+            addProperty("maxStreams", 9)
+            add("preferences", JsonObject().apply { addProperty("displayMode", "direct") })
+        })
         assertNotEquals(original, fingerprint { addProperty("pasteApiKey", "fixture-new-paste-access") })
         assertNotEquals(original, fingerprint { add("indexPastes", JsonParser.parseString("[\"another-index\"]")) })
         assertEquals(64, original.length)

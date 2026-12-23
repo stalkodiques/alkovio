@@ -59,7 +59,7 @@
       "path": "app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt",
       "status": "added",
       "baseSha256": null,
-      "sha256": "836c1a74eada0a583b39aa9188c7835a003c5402f1c0da2aeab4b7ea78640fb0"
+      "sha256": "9c597e7df96d63989b0e45217679c0e565eb9622570af6165d7ebb51228165c3"
     },
     {
       "path": "app/src/androidTest/java/com/nuvio/tv/core/plugin/AlkoscanPrivateCacheInstrumentedTest.kt",

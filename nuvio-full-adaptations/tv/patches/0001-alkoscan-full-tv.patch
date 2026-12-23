@@ -818,7 +818,7 @@ diff --git a/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTes
 new file mode 100644
 --- /dev/null
 +++ b/app/src/test/java/com/nuvio/tv/core/plugin/AlkoscanPluginProfileTest.kt
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,85 @@
 +package com.nuvio.tv.core.plugin
 +
 +import com.google.gson.JsonObject
@@ -883,7 +883,11 @@ new file mode 100644
 +    @Test fun `catalog identity ignores playback preferences and debrid credentials but follows sources and Paste access`() {
 +        fun fingerprint(change: JsonObject.() -> Unit = {}): String = AlkoscanPluginProfile.parse(url(profile(change)))!!.sourceFingerprint
 +        val original = fingerprint()
-+        assertEquals(original, fingerprint { addProperty("allDebridApiKey", "fixture-replacement-debrid-key"); addProperty("maxStreams", 9); add("preferences", JsonObject().apply { addProperty("displayMode", "direct") })
++        assertEquals(original, fingerprint {
++            addProperty("allDebridApiKey", "fixture-replacement-debrid-key")
++            addProperty("maxStreams", 9)
++            add("preferences", JsonObject().apply { addProperty("displayMode", "direct") })
++        })
 +        assertNotEquals(original, fingerprint { addProperty("pasteApiKey", "fixture-new-paste-access") })
 +        assertNotEquals(original, fingerprint { add("indexPastes", JsonParser.parseString("[\"another-index\"]")) })
 +        assertEquals(64, original.length)
