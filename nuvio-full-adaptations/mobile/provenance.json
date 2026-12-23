@@ -2,8 +2,11 @@
   "repository": "https://github.com/NuvioMedia/NuvioMobile",
   "commit": "333093ab112a1663b9f27f40d461ab78e023ff0e",
   "sourceArchive": "https://github.com/NuvioMedia/NuvioMobile/archive/333093ab112a1663b9f27f40d461ab78e023ff0e.zip",
+  "archiveUrl": "https://codeload.github.com/NuvioMedia/NuvioMobile/zip/333093ab112a1663b9f27f40d461ab78e023ff0e",
+  "archiveSha256": "aab479cce7e1af31f5166b1c4f248a0b3dffc1f9dfe70fc0e78df8405d348da2",
+  "applicationId": "fr.alkoscan.nuviotest.mobile",
   "license": "GPL-3.0",
-  "patchSha256": "4dd677042a3f94c1cbc4707e4e7e2a39ec61a7bdb58c38f4069feb4c317802f4",
+  "patchSha256": "30b0a2be49391dc84111ceb1bf9178c1d79692bbb75bc03c6891b4432e91247f",
   "changedFiles": [
     {
       "path": "composeApp/src/fullCommonMain/kotlin/com/nuvio/app/features/plugins/AlkoscanPluginProfile.kt",
@@ -58,7 +61,7 @@
     {
       "path": "androidApp/build.gradle.kts",
       "added": false,
-      "sha256": "4871d468fc5643738e0da5a4e593928c8312040c02be0fe977b808e3edf5abeb"
+      "sha256": "d578ad7ef93dc2cd92721b2cb10727c3612e5a3c37195498f8339fffea871aff"
     },
     {
       "path": "androidApp/src/full/AndroidManifest.xml",

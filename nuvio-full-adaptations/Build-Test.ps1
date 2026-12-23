@@ -67,6 +67,9 @@ try {
     if (!$WebView2Directory) { $WebView2Directory = Join-Path $cachePath 'webview2-1.0.4078.44' }
     if (!(Test-Path -LiteralPath (Join-Path $WebView2Directory 'build/native/x64/WebView2Loader.dll.lib'))) { throw 'Exécutez Prepare-WebView2.ps1 avant de compiler Desktop.' }
     $options += "-Pnuvio.webview2.dir=$WebView2Directory"
+    # Same Temurin 25 packaging option as NuvioDesktop's pinned official CI:
+    # .github/workflows/desktop-release.yml, Windows "Build MSI" step.
+    $options += '-Pcompose.desktop.packaging.checkJdkVendor=false'
   }
   & .\gradlew.bat @Tasks @options
   if ($LASTEXITCODE -ne 0) { throw "Échec de compilation ou des tests $Target (code $LASTEXITCODE)." }

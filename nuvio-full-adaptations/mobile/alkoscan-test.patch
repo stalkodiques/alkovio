@@ -652,6 +652,25 @@ diff --git a/androidApp/build.gradle.kts b/androidApp/build.gradle.kts
          }
          create("playstore") {
              dimension = "distribution"
+@@ -168,15 +170,15 @@
+ 
+ androidComponents {
+     onVariants(selector().withBuildType("debug")) { variant ->
+-        variant.applicationId.set("com.nuviodebug.com")
++        variant.applicationId.set(if (variant.productFlavors.any { it.second == "full" }) "fr.alkoscan.nuviotest.mobile" else "com.nuviodebug.com")
+     }
+     onVariants(selector().withBuildType("benchmark")) { variant ->
+-        variant.applicationId.set("com.nuviodebug.com")
++        variant.applicationId.set(if (variant.productFlavors.any { it.second == "full" }) "fr.alkoscan.nuviotest.mobile" else "com.nuviodebug.com")
+     }
+     onVariants { variant ->
+         val buildType = variant.buildType.orEmpty()
+         if (buildType.startsWith("nonMinified") || buildType.startsWith("benchmark") && buildType != "benchmark") {
+-            variant.applicationId.set("com.nuviodebug.com")
++            variant.applicationId.set(if (variant.productFlavors.any { it.second == "full" }) "fr.alkoscan.nuviotest.mobile" else "com.nuviodebug.com")
+             variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
+         }
+     }
 diff --git a/androidApp/src/full/AndroidManifest.xml b/androidApp/src/full/AndroidManifest.xml
 --- a/androidApp/src/full/AndroidManifest.xml
 +++ b/androidApp/src/full/AndroidManifest.xml

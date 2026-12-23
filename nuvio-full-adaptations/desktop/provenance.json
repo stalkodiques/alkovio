@@ -2,6 +2,9 @@
   "repository": "https://github.com/NuvioMedia/NuvioDesktop",
   "commit": "1d282e566d35438e20906bf5e71ac8cabef03797",
   "sourceArchive": "https://github.com/NuvioMedia/NuvioDesktop/archive/1d282e566d35438e20906bf5e71ac8cabef03797.zip",
+  "archiveUrl": "https://codeload.github.com/NuvioMedia/NuvioDesktop/zip/1d282e566d35438e20906bf5e71ac8cabef03797",
+  "archiveSha256": "b0001f52e71e502a1fb5e283ce4c2058bc88ca3ec05e589bcbe214f866909075",
+  "applicationId": "AlkoscanNuvioTest",
   "license": "GPL-3.0",
   "patchSha256": "51d9e2a9d0a54b3e704585228c5d8bc12558619bfd2a8c8cb6ede0a202903120",
   "changedFiles": [

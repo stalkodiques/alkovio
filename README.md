@@ -17,7 +17,7 @@ Ce dépôt contient des sources de prototype. Les applications Play Store et les
 Le [manifeste public](https://raw.githubusercontent.com/stalkodiques/alkovio/main/nuvio-plugin/manifest.json) et le script `providers/alkoscan.js` sont publiés et ont été vérifiés via HTTP sans authentification. Cette adresse publique ne contient aucun accès personnel.
 
 1. Construire une version Full adaptée depuis les sources épinglées et les correctifs du dossier adaptations. Les APK et l’application Windows ne sont pas incluses dans ce dépôt de sources.
-2. Lancer le configurateur avec `cd nuvio-addon`, puis `npm run configure`. Enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.
+2. Sous Windows, lancer `Configurer-Alkovio.bat` après installation de Node.js 22 ou supérieur. Sur les autres systèmes : `cd nuvio-addon`, puis `npm run configure`. Enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.
 3. Dans **Connexion → Profil du plugin autonome**, saisir l’adresse publique du manifeste JavaScript. Lier le compte Nuvio, choisir le profil destinataire et utiliser **Partager dans Nuvio**, ou copier le lien privé pour une installation manuelle dans les Plugins de la version adaptée.
 4. Se connecter au même compte et au même profil dans chaque application adaptée pour récupérer les réglages synchronisés. Chaque appareil crée ensuite son propre cache à la première recherche.
 

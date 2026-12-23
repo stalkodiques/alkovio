@@ -1,0 +1,165 @@
+name: Alkovio - Full clients test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/full-clients-test.yml'
+      - 'nuvio-full-adaptations/.github/workflows/full-clients-test.yml'
+      - 'nuvio-full-adaptations/.gitattributes'
+      - 'nuvio-full-adaptations/tv/**'
+      - 'nuvio-full-adaptations/mobile/alkoscan-test.patch'
+      - 'nuvio-full-adaptations/mobile/provenance.json'
+      - 'nuvio-full-adaptations/desktop/alkoscan-test.patch'
+      - 'nuvio-full-adaptations/desktop/provenance.json'
+      - 'nuvio-full-adaptations/Build-Test.ps1'
+      - 'nuvio-full-adaptations/Prepare-*-CI.ps1'
+      - 'nuvio-full-adaptations/Prepare-WebView2.ps1'
+      - 'nuvio-full-adaptations/Prepare-DesktopRuntime.ps1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alkovio-full-clients-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-client:
+    name: Full ${{ matrix.target }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - target: tv
+            java: '21'
+            sdk-packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+            reports-module: app
+          - target: mobile
+            java: '25'
+            sdk-packages: 'platform-tools platforms;android-37.1 build-tools;36.0.0 build-tools;37.0.0'
+            reports-module: composeApp
+          - target: desktop
+            java: '25'
+            sdk-packages: 'platform-tools platforms;android-37.1 build-tools;36.0.0 build-tools;37.0.0'
+            reports-module: composeApp
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CI: 'true'
+
+    steps:
+      - name: Checkout Alkovio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ${{ matrix.sdk-packages }}
+
+      - name: Prepare pinned upstream and verified corrections
+        id: prepare
+        env:
+          ALKOVIO_TARGET: ${{ matrix.target }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sdk = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }
+          $prepared = & ./nuvio-full-adaptations/Prepare-Full-CI.ps1 `
+            -Target $env:ALKOVIO_TARGET -WorkDirectory (Join-Path $env:RUNNER_TEMP "alkovio-full-$env:ALKOVIO_TARGET") `
+            -JavaHome $env:JAVA_HOME -AndroidSdk $sdk
+          "source_directory=$($prepared.SourceDirectory)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "tool_cache=$($prepared.ToolCache)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "java_directory=$($prepared.JavaDirectory)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "sdk_directory=$($prepared.AndroidSdkDirectory)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "provenance_file=$($prepared.ProvenanceFile)" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Prepare WebView2 SDK
+        id: webview
+        if: matrix.target == 'desktop'
+        env:
+          ALKOVIO_TOOL_CACHE: ${{ steps.prepare.outputs.tool_cache }}
+        run: |
+          $sdk = & ./nuvio-full-adaptations/Prepare-WebView2.ps1 -ToolCache $env:ALKOVIO_TOOL_CACHE
+          "directory=$sdk" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Materialize pinned Desktop libmpv runtime
+        if: matrix.target == 'desktop'
+        env:
+          ALKOVIO_SOURCE: ${{ steps.prepare.outputs.source_directory }}
+        run: |
+          & ./nuvio-full-adaptations/Prepare-DesktopRuntime.ps1 -SourceDirectory $env:ALKOVIO_SOURCE
+
+      - name: Test and build isolated client
+        env:
+          ALKOVIO_TARGET: ${{ matrix.target }}
+          ALKOVIO_SOURCE: ${{ steps.prepare.outputs.source_directory }}
+          ALKOVIO_TOOL_CACHE: ${{ steps.prepare.outputs.tool_cache }}
+          ALKOVIO_JAVA: ${{ steps.prepare.outputs.java_directory }}
+          ALKOVIO_ANDROID_SDK: ${{ steps.prepare.outputs.sdk_directory }}
+          ALKOVIO_WEBVIEW2: ${{ steps.webview.outputs.directory }}
+        run: |
+          $parameters = @{
+            Target = $env:ALKOVIO_TARGET; SourceDirectory = $env:ALKOVIO_SOURCE; ToolCache = $env:ALKOVIO_TOOL_CACHE
+            JavaDirectory = $env:ALKOVIO_JAVA; AndroidSdkDirectory = $env:ALKOVIO_ANDROID_SDK; KotlinHeapMiB = 4096
+          }
+          if ($env:ALKOVIO_TARGET -eq 'desktop') { $parameters.WebView2Directory = $env:ALKOVIO_WEBVIEW2 }
+          & ./nuvio-full-adaptations/Build-Test.ps1 @parameters
+
+      - name: Collect APK or portable Windows application
+        id: collect
+        env:
+          ALKOVIO_TARGET: ${{ matrix.target }}
+          ALKOVIO_SOURCE: ${{ steps.prepare.outputs.source_directory }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:RUNNER_TEMP "alkovio-artifact-$env:ALKOVIO_TARGET"
+          $null = New-Item -ItemType Directory -Path $output
+          if ($env:ALKOVIO_TARGET -eq 'desktop') {
+            $app = Join-Path $env:ALKOVIO_SOURCE 'composeApp/build/compose/binaries/main/app/AlkoscanNuvioTest'
+            if (-not (Test-Path -LiteralPath (Join-Path $app 'AlkoscanNuvioTest.exe') -PathType Leaf)) { throw 'Portable Windows launcher missing.' }
+            Compress-Archive -LiteralPath $app -DestinationPath (Join-Path $output 'AlkoscanNuvioTest-Windows.zip') -CompressionLevel Fastest
+          } else {
+            $module = if ($env:ALKOVIO_TARGET -eq 'tv') { 'app' } else { 'androidApp' }
+            $apkDirectory = Join-Path $env:ALKOVIO_SOURCE "$module/build/outputs/apk/full/debug"
+            $metadata = Get-Content -LiteralPath (Join-Path $apkDirectory 'output-metadata.json') -Raw | ConvertFrom-Json
+            $expectedId = "fr.alkoscan.nuviotest.$env:ALKOVIO_TARGET"
+            if ($metadata.applicationId -cne $expectedId) { throw 'APK identity is not isolated from official Nuvio.' }
+            $files = @($metadata.elements | ForEach-Object outputFile)
+            if ($env:ALKOVIO_TARGET -eq 'tv') { $files = @($files | Where-Object { $_ -like '*universal*.apk' }) }
+            if ($files.Count -ne 1 -or [IO.Path]::GetFileName($files[0]) -cne $files[0] -or -not $files[0].EndsWith('.apk')) { throw 'Unexpected Full debug APK output.' }
+            Copy-Item -LiteralPath (Join-Path $apkDirectory $files[0]) -Destination $output
+          }
+          "directory=$output" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Upload isolated test application
+        uses: actions/upload-artifact@v7
+        with:
+          name: alkovio-full-${{ matrix.target }}-test-app
+          path: ${{ steps.collect.outputs.directory }}/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload test reports and provenance
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: alkovio-full-${{ matrix.target }}-test-reports
+          path: |
+            ${{ steps.prepare.outputs.source_directory }}/${{ matrix.reports-module }}/build/reports/tests/**
+            ${{ steps.prepare.outputs.source_directory }}/${{ matrix.reports-module }}/build/test-results/**/*.xml
+            ${{ steps.prepare.outputs.provenance_file }}
+          if-no-files-found: warn
+          retention-days: 7
