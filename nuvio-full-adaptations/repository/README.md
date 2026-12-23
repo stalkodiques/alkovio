@@ -1,0 +1,58 @@
+# Alkovio — prototype Alkoscan pour Nuvio
+
+Alkovio rassemble le fournisseur JavaScript Alkoscan, son configurateur et les adaptations expérimentales **Full** des clients Nuvio. Le fournisseur recherche les sources depuis les affiches Nuvio et conserve un catalogue privé sur chaque appareil. Le PC n’a pas à servir les recherches de la box ou du téléphone quand les versions adaptées exécutent le plugin.
+
+Ce dépôt contient des sources de prototype. Les applications Play Store et les versions officielles ne fournissent pas le pont Alkoscan ajouté ici. La compilation et les essais sur appareils restent à terminer ou à confirmer : aucun fonctionnement réel de compte, de synchronisation ou de lecture n’est annoncé sur la seule base des tests simulés.
+
+## Contenu
+
+| Dossier | Rôle | Exécution |
+| --- | --- | --- |
+| [nuvio-plugin](nuvio-plugin/README.md) | Fournisseur CommonJS et manifeste publics, sans profil personnel | Dans une application Full adaptée |
+| [nuvio-addon](nuvio-addon/README.md) | Configurateur web ; ancien addon serveur conservé comme option distincte | Node.js 22 ou supérieur |
+| [nuvio-full-adaptations](nuvio-full-adaptations/README.md) | Correctifs et sources nécessaires aux clients TV, Mobile et Windows | Compilations natives expérimentales |
+
+## Installation du plugin
+
+Le [manifeste public](https://raw.githubusercontent.com/stalkodiques/alkovio/main/nuvio-plugin/manifest.json) et le script `providers/alkoscan.js` sont publiés et ont été vérifiés via HTTP sans authentification. Cette adresse publique ne contient aucun accès personnel.
+
+1. Construire une version Full adaptée depuis les sources épinglées et les correctifs du dossier adaptations. Les APK et l’application Windows ne sont pas incluses dans ce dépôt de sources.
+2. Sous Windows, lancer `Configurer-Alkovio.bat` après installation de Node.js 22 ou supérieur. Sur les autres systèmes : `cd nuvio-addon`, puis `npm run configure`. Enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.
+3. Dans **Connexion → Profil du plugin autonome**, saisir l’adresse publique du manifeste JavaScript. Lier le compte Nuvio, choisir le profil destinataire et utiliser **Partager dans Nuvio**, ou copier le lien privé pour une installation manuelle dans les Plugins de la version adaptée.
+4. Se connecter au même compte et au même profil dans chaque application adaptée pour récupérer les réglages synchronisés. Chaque appareil crée ensuite son propre cache à la première recherche.
+
+Le configurateur actuel doit encore être lancé sur un ordinateur ou sur un hôte Node.js choisi par le propriétaire. Aucune application Android de configuration ni édition des réglages privés depuis GitHub n’est fournie. Le manifeste de l’ancien addon serveur et celui du plugin JavaScript correspondent à deux modes d’utilisation distincts.
+
+## Réglages privés et cache
+
+Le lien privé contient un fragment `#alkoscan=…` : c’est le JSON de configuration encodé en hexadécimal, **sans chiffrement**. Il contient les accès AllDebrid/AlkoPaste et les préférences. Ne le publier ni dans GitHub, ni dans une issue ou capture. Les applications adaptées retirent ce fragment avant les téléchargements publics. Le profil est conservé dans le compte Nuvio choisi pour permettre la synchronisation ; le PIN du profil n’y est pas ajouté.
+
+L’envoi ajoute ou met à jour une seule entrée du dépôt, en conservant les autres plugins. Un profil qui hérite des plugins du profil principal doit être configuré depuis ce dernier.
+
+Le catalogue téléchargé reste dans le stockage privé de chaque appareil. Il est réutilisé douze heures ; la prochaine recherche après expiration tente une mise à jour et conserve l’ancienne copie complète en cas de panne. Il n’y a pas de tâche de rafraîchissement lorsque l’application est fermée. Internet reste nécessaire pour la synchronisation du compte, les Pastes, AllDebrid et les vidéos.
+
+## Limites du prototype
+
+- Recherche depuis un identifiant TMDb fourni par Nuvio ; pas de correspondance par titre ou identifiant IMDb.
+- Pas encore de rangées de catalogue par Paste dans le contrat des scripts JavaScript. Elles appartiennent à l’ancien addon serveur.
+- Cinq déblocages AllDebrid au maximum par recherche ; Direct prend exactement le premier lien après filtrage et tri, sans essayer une autre version si ce lien échoue.
+- 32 index, 128 Pastes distincts, 10 Mo de texte par Paste et cache privé limité à 64 Mo. Voir les limites précises dans le README du plugin.
+- Versions natives expérimentales isolées des applications officielles : TV `fr.alkoscan.nuviotest.tv`, téléphone `fr.alkoscan.nuviotest.mobile`, Windows `AlkoscanNuvioTest`.
+
+## Vérification
+
+Les suites JavaScript utilisent Node.js 22 ou supérieur, sans dépendance npm pour le fournisseur ni l’addon :
+
+```sh
+cd nuvio-addon
+npm test
+cd ../nuvio-plugin
+npm run build
+npm test
+```
+
+Les tests du plugin emploient des VM, des profils fictifs et des réponses HTTP simulées ; ils couvrent le cache, les filtres, le déblocage, les shims URL et l’absence de clés dans les erreurs. Les tests de liaison Nuvio simulent le PIN et les mises à jour de la seule entrée concernée. Ils ne valident pas une authentification, une synchronisation ou une lecture sur un appareil réel.
+
+Les instructions de compilation et les limites de validation natives sont dans les README des adaptations. Les constructions TV et Mobile sont en cours de vérification ; Desktop n’a pas encore de compilation annoncée dans cette publication initiale. Un workflow TV, s’il est fourni dans `.github/workflows`, doit être déclenché manuellement et ne remplace pas les essais sur box.
+
+Les correctifs conservent leurs références aux commits amont et leurs licences dans les dossiers correspondants. Aucune clé de signature officielle, dépendance installée, configuration locale, session, export de Paste ou cache personnel n’est inclus.
