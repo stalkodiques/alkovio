@@ -61,7 +61,7 @@ try {
     # --tests applies to a test task only. Run packaging as a second invocation.
   }
   Set-Location -LiteralPath $sourcePath
-  $options = @('--no-daemon', '--no-configuration-cache', '--max-workers=2', '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8', "-Pkotlin.daemon.jvmargs=-Xmx${KotlinHeapMiB}m")
+  $options = @('--no-daemon', '--no-configuration-cache', '--stacktrace', '--max-workers=2', '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8', "-Pkotlin.daemon.jvmargs=-Xmx${KotlinHeapMiB}m")
   if ($Target -eq 'mobile') { $options += '-Pnuvio.android.distribution=full' }
   if ($Target -eq 'desktop') {
     if (!$WebView2Directory) { $WebView2Directory = Join-Path $cachePath 'webview2-1.0.4078.44' }
@@ -75,7 +75,18 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Échec de compilation ou des tests $Target (code $LASTEXITCODE)." }
   if (!$TestsOnly) {
     $packageTask = switch ($Target) { 'tv' { ':app:assembleFullDebug' }; 'mobile' { ':androidApp:assembleFullDebug' }; 'desktop' { ':composeApp:createDistributable' } }
-    & .\gradlew.bat $packageTask @options
+    $packageOptions = @($options)
+    if ($Target -eq 'tv') {
+      # Zipflinger holds large native-library byte arrays while writing the
+      # four ABI APKs and the universal APK. Keep packaging serial and give
+      # this invocation its own heap; test and compiler limits stay unchanged.
+      $packageOptions = @($options | ForEach-Object {
+        if ($_ -eq '--max-workers=2') { '--max-workers=1' }
+        elseif ($_ -like '-Dorg.gradle.jvmargs=*') { '-Dorg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' }
+        else { $_ }
+      })
+    }
+    & .\gradlew.bat $packageTask @packageOptions
     if ($LASTEXITCODE -ne 0) { throw "Échec du paquet $Target (code $LASTEXITCODE)." }
   }
 } finally {
