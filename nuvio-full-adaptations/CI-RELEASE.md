@@ -8,7 +8,7 @@ La publication se lance dans Actions avec un `run_id`, ou par un commit sur `mai
 {"version":"0.1.1","run_id":"ID_DU_RUN_FULL_REUSSI"}
 ```
 
-Remplacer cet exemple par le numéro réel du run. Aucun fichier de demande actif n’est livré : sa création est la décision explicite de publier. Les autres commits et les futures compilations ne déclenchent pas cette publication.
+Renseigner le numéro réel du run terminé avec succès. Ce fichier contient uniquement la version et cet identifiant public. Pour le déclenchement par commit, seule la création ou la modification volontaire de cette demande sur `main` lance la publication. Les autres commits et les futures compilations ne la déclenchent pas ; le lancement manuel dans Actions reste disponible.
 
 Le helper exige un run terminé avec succès, issu de `main` dans `stalkodiques/alkovio`, du workflow exact `full-clients-test.yml`. Il lit tous les jobs et choisit la dernière instance de chaque cible ; un retry TV seul peut donc réutiliser les jobs et artefacts Mobile/Desktop précédents du même run et du même commit. Les artefacts doivent être non expirés, porter leurs noms exacts et avoir un SHA256 conforme à celui de GitHub.
 

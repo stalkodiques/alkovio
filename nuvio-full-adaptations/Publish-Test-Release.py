@@ -186,6 +186,8 @@ def publish(repository, run, assets, output):
     notes = output / "release-notes.md"
     notes.write_text(
         "Applications Full de test isolées pour TV Android, téléphone Android et Windows.\n\n"
+        "Télécharger l’application correspondant à chaque appareil. Sous Windows, extraire le ZIP puis ouvrir AlkoscanNuvioTest.exe dans son dossier.\n\n"
+        f"Guide de configuration et partage du profil Nuvio : https://github.com/{repository}#télécharger-et-configurer\n\n"
         f"Construction et tests : https://github.com/{repository}/actions/runs/{run['id']}\n\n"
         f"Sources et correctifs : https://github.com/{repository}/tree/{run['head_sha']}\n\n"
         "Les APK conservent leur signature debug. Connexion, synchronisation et lecture à vérifier sur les appareils.\n",
