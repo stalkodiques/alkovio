@@ -10,21 +10,23 @@
 - Publication dans le dépôt public [stalkodiques/alkovio](https://github.com/stalkodiques/alkovio). Le manifeste et le fournisseur JavaScript répondent HTTP 200 sans authentification et correspondent octet pour octet aux fichiers testés.
 - [Vérifications GitHub avec Node.js 22 et 24](https://github.com/stalkodiques/alkovio/actions/runs/51466316097) réussies, avec reconstruction du fournisseur et contrôle de sa concordance avec les sources.
 - Rapports XML de la dernière révision téléchargés et vérifiés : **12 tests TV, 11 téléphone et 11 Windows**, sans échec, erreur ni test ignoré. Ils couvrent notamment les profils, les caches et la confidentialité des identifiants de résultats.
-- Téléphone et Windows : compilation et empaquetage réussis dans le [run 51466316167](https://github.com/stalkodiques/alkovio/actions/runs/51466316167). Archives téléchargées conformes aux empreintes GitHub.
-- APK téléphone : signature vérifiée, identifiant distinct `fr.alkoscan.nuviotest.mobile`, quatre architectures ARM/x86. La signature debug reste une signature de test.
-- TV : cause de l’échec d’empaquetage identifiée dans la stacktrace (`OutOfMemoryError` dans Zipflinger). Le réglage séparé à 5 Gio de heap Gradle et un worker produit les cinq APK en local. L’APK universelle est signée, contient les quatre architectures et utilise `fr.alkoscan.nuviotest.tv` / « Nuvio Alkoscan Test TV ».
+- TV, téléphone et Windows : compilation et empaquetage réussis dans le [run final 51473478942](https://github.com/stalkodiques/alkovio/actions/runs/51473478942), au commit `37946b6a762b1b90be1cbb1738cfca1c380bec92`. Les six archives d’applications et de rapports téléchargées correspondent aux empreintes GitHub.
+- APK TV et téléphone : signatures vérifiées, identifiants distincts `fr.alkoscan.nuviotest.tv` et `fr.alkoscan.nuviotest.mobile`, quatre architectures ARM/x86, Android 7 minimum. Les signatures debug restent des signatures de test.
+- Windows : lanceur PE, classe du dernier correctif de cache et bibliothèques nécessaires présents. La DLL libmpv embarquée fait 115 320 296 octets et correspond au SHA256 amont épinglé.
+- TV : l’erreur d’empaquetage (`OutOfMemoryError` dans Zipflinger) est corrigée par une invocation séparée à 5 Gio de heap Gradle et un worker. Les cinq APK sont produits en local et l’APK universelle est également produite par le build GitHub final.
+- Publication : **9 tests du helper réussis**, workflow validé par `actionlint`, puis [publication GitHub réussie](https://github.com/stalkodiques/alkovio/actions/runs/51476813454). Les trois binaires de la [prerelease Alkovio Test 0.1.1](https://github.com/stalkodiques/alkovio/releases/tag/alkovio-test-0.1.1) ont les mêmes SHA256 que les fichiers locaux vérifiés.
 
 ## Construction native
 
 | Cible | État actuel |
 | --- | --- |
-| Android TV Full de test | 12 tests réussis ; APK universelle locale vérifiée, construction finale GitHub en cours. |
-| Android téléphone Full de test | APK compilée et vérifiée ; 11 tests réussis. |
-| Windows Desktop de test | Portable compilé ; 11 tests réussis. |
+| Android TV Full de test | APK universelle publiée et vérifiée ; 12 tests réussis. |
+| Android téléphone Full de test | APK publiée et vérifiée ; 11 tests réussis. |
+| Windows Desktop de test | Portable publié et vérifié ; 11 tests réussis. |
 
 Une compilation et des tests unitaires réussis ne constituent pas une preuve d’installation ni de lecture sur un appareil réel.
 
-La [construction finale avec le réglage mémoire TV](https://github.com/stalkodiques/alkovio/actions/runs/51473478942) doit réussir avant la publication groupée des trois applications. La publication ne reconstruit pas les binaires : elle vérifie les empreintes des artefacts et leurs provenances avant de les joindre à la prerelease.
+La publication conserve les octets et les signatures des binaires construits : elle vérifie les empreintes des artefacts et leurs provenances avant de les joindre à la prerelease. Les téléchargements incluent `SHA256SUMS.txt`.
 
 ## À vérifier sur les appareils
 

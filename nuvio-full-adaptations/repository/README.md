@@ -14,11 +14,11 @@ Les applications de test sont expérimentales et distinctes des versions officie
 
 ## Télécharger et configurer
 
-La publication des applications sur la page [Alkovio Test 0.1.1](https://github.com/stalkodiques/alkovio/releases/tag/alkovio-test-0.1.1) **attend la validation finale de l’empaquetage TV**. Cette adresse est la page prévue pour les téléchargements ; la version TV n’est pas encore annoncée prête.
+Les trois applications de test sont disponibles sur la page [Alkovio Test 0.1.1](https://github.com/stalkodiques/alkovio/releases/tag/alkovio-test-0.1.1) : Android TV, téléphone Android et Windows. Les 34 tests natifs ciblés sont réussis ; les essais de connexion, de synchronisation et de lecture restent à effectuer sur les appareils.
 
 Le [manifeste public](https://raw.githubusercontent.com/stalkodiques/alkovio/main/nuvio-plugin/manifest.json) et le script `providers/alkoscan.js` sont publiés et ont été vérifiés via HTTP sans authentification. Cette adresse publique ne contient aucun accès personnel.
 
-1. Une fois la publication disponible, télécharger l’application de test correspondant à chaque appareil depuis cette page : APK Android TV pour la box, APK Android téléphone, ou ZIP Windows. Sous Windows, extraire le ZIP puis ouvrir `AlkoscanNuvioTest/AlkoscanNuvioTest.exe`.
+1. Télécharger l’application de test correspondant à chaque appareil depuis cette page : APK Android TV pour la box, APK Android téléphone, ou ZIP Windows. Sous Windows, extraire le ZIP puis ouvrir `AlkoscanNuvioTest/AlkoscanNuvioTest.exe`.
 2. Pour les réglages, ouvrir le [dépôt Alkovio](https://github.com/stalkodiques/alkovio), choisir **Code → Download ZIP**, puis extraire les sources sur le PC. Installer **Node.js 22 ou supérieur**, puis lancer `Configurer-Alkovio.bat`. Sur les autres systèmes : `cd nuvio-addon`, puis `npm run configure`.
 3. Dans le configurateur, enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.
 4. Ouvrir **Connexion → Profil du plugin autonome** : l’adresse publique du manifeste JavaScript est déjà remplie. Lier le compte Nuvio, choisir le profil destinataire et utiliser **Partager dans Nuvio**, ou copier le lien privé pour une installation manuelle dans les **Plugins** de l’application adaptée. Cette carte configure le fournisseur autonome ; la carte d’adresse du service correspond au mode serveur séparé.
@@ -56,6 +56,6 @@ npm test
 
 Les tests du plugin emploient des VM, des profils fictifs et des réponses HTTP simulées ; ils couvrent le cache, les filtres, le déblocage, les shims URL et l’absence de clés dans les erreurs. Les tests de liaison Nuvio simulent le PIN et les mises à jour de la seule entrée concernée. Ils ne valident pas une authentification, une synchronisation ou une lecture sur un appareil réel.
 
-Les instructions de compilation sont dans les README des adaptations. Les rapports de la dernière révision comptent 12 tests TV et 11 tests pour chacun des clients téléphone et Windows, tous réussis. Les paquets téléphone et Windows sont vérifiés ; l’empaquetage TV reste en cours de validation. Ces résultats ne remplacent pas les essais sur box, téléphone et PC. Le workflow Full clients construit les trois plateformes après modification de leurs sources et permet aussi un lancement manuel.
+Les instructions de compilation sont dans les README des adaptations. Les rapports de la dernière révision comptent 12 tests TV et 11 tests pour chacun des clients téléphone et Windows, soit 34 tests réussis. Les trois applications sont compilées, empaquetées et publiées ; leurs empreintes ont été vérifiées. Ces résultats ne remplacent pas les essais sur box, téléphone et PC. Le workflow Full clients construit les trois plateformes après modification de leurs sources et permet aussi un lancement manuel.
 
 Les correctifs conservent leurs références aux commits amont et leurs licences dans les dossiers correspondants. Aucune clé de signature officielle, dépendance installée, configuration locale, session, export de Paste ou cache personnel n’est inclus.

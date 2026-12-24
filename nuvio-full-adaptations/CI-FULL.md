@@ -22,6 +22,8 @@ Le build découvre la configuration publique du client Nuvio en mémoire depuis 
 
 Après réussite, les artefacts `alkovio-full-<cible>-test-app` contiennent les APK ou le ZIP. Les artefacts `alkovio-full-<cible>-test-reports` contiennent les rapports de tests HTML/XML disponibles et un reçu avec les commits et empreintes. Les rapports restent récupérables après échec des tests si la préparation a réussi. Rétention : sept jours. Aucun cache, keystore, propriété locale, log de compilation ou stockage personnel n’est inclus.
 
+La diffusion durable des trois applications depuis un run réussi utilise un workflow distinct, décrit dans [CI-RELEASE.md](CI-RELEASE.md). Il vérifie les artefacts existants et publie une prerelease sans les reconstruire.
+
 La signature debug des APK peut changer entre runners : elle n’est ni exportée ni conservée. Ces builds sont destinés aux essais ; une mise à jour régulière installable par-dessus demandera ultérieurement une signature stable gérée hors des sources.
 
 La validation statique du workflow, de PowerShell et la préparation hors ligne des trois archives sont distinctes d’une compilation native réussie sur GitHub. Les essais réels de connexion, synchronisation entre appareils, restauration du cache et lecture AllDebrid restent nécessaires après téléchargement des applications.
