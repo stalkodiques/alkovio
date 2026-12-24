@@ -2,7 +2,7 @@
 
 Alkovio rassemble le fournisseur JavaScript Alkoscan, son configurateur et les adaptations expérimentales **Full** des clients Nuvio. Le fournisseur recherche les sources depuis les affiches Nuvio et conserve un catalogue privé sur chaque appareil. Le PC n’a pas à servir les recherches de la box ou du téléphone quand les versions adaptées exécutent le plugin.
 
-Ce dépôt contient des sources de prototype. Les applications Play Store et les versions officielles ne fournissent pas le pont Alkoscan ajouté ici. La compilation et les essais sur appareils restent à terminer ou à confirmer : aucun fonctionnement réel de compte, de synchronisation ou de lecture n’est annoncé sur la seule base des tests simulés.
+Les applications de test sont expérimentales et distinctes des versions officielles ou Play Store. Leur compilation et leurs tests ne valident pas encore la connexion réelle au compte, la synchronisation entre appareils ou la lecture. Le [rapport de validation](nuvio-full-adaptations/VALIDATION.md) décrit les contrôles terminés et ceux qui restent à faire.
 
 ## Contenu
 
@@ -12,16 +12,19 @@ Ce dépôt contient des sources de prototype. Les applications Play Store et les
 | [nuvio-addon](nuvio-addon/README.md) | Configurateur web ; ancien addon serveur conservé comme option distincte | Node.js 22 ou supérieur |
 | [nuvio-full-adaptations](nuvio-full-adaptations/README.md) | Correctifs et sources nécessaires aux clients TV, Mobile et Windows | Compilations natives expérimentales |
 
-## Installation du plugin
+## Télécharger et configurer
+
+La publication des applications sur la page [Alkovio Test 0.1.1](https://github.com/stalkodiques/alkovio/releases/tag/alkovio-test-0.1.1) **attend la validation finale de l’empaquetage TV**. Cette adresse est la page prévue pour les téléchargements ; la version TV n’est pas encore annoncée prête.
 
 Le [manifeste public](https://raw.githubusercontent.com/stalkodiques/alkovio/main/nuvio-plugin/manifest.json) et le script `providers/alkoscan.js` sont publiés et ont été vérifiés via HTTP sans authentification. Cette adresse publique ne contient aucun accès personnel.
 
-1. Construire une version Full adaptée depuis les sources épinglées et les correctifs du dossier adaptations. Les APK et l’application Windows ne sont pas incluses dans ce dépôt de sources.
-2. Sous Windows, lancer `Configurer-Alkovio.bat` après installation de Node.js 22 ou supérieur. Sur les autres systèmes : `cd nuvio-addon`, puis `npm run configure`. Enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.
-3. Dans **Connexion → Profil du plugin autonome**, saisir l’adresse publique du manifeste JavaScript. Lier le compte Nuvio, choisir le profil destinataire et utiliser **Partager dans Nuvio**, ou copier le lien privé pour une installation manuelle dans les Plugins de la version adaptée.
-4. Se connecter au même compte et au même profil dans chaque application adaptée pour récupérer les réglages synchronisés. Chaque appareil crée ensuite son propre cache à la première recherche.
+1. Une fois la publication disponible, télécharger l’application de test correspondant à chaque appareil depuis cette page : APK Android TV pour la box, APK Android téléphone, ou ZIP Windows. Sous Windows, extraire le ZIP puis ouvrir `AlkoscanNuvioTest/AlkoscanNuvioTest.exe`.
+2. Pour les réglages, ouvrir le [dépôt Alkovio](https://github.com/stalkodiques/alkovio), choisir **Code → Download ZIP**, puis extraire les sources sur le PC. Installer **Node.js 22 ou supérieur**, puis lancer `Configurer-Alkovio.bat`. Sur les autres systèmes : `cd nuvio-addon`, puis `npm run configure`.
+3. Dans le configurateur, enregistrer les index/Pastes en ligne, les préférences et la connexion AllDebrid. La clé AlkoPaste est facultative pour les sources publiques.
+4. Ouvrir **Connexion → Profil du plugin autonome** : l’adresse publique du manifeste JavaScript est déjà remplie. Lier le compte Nuvio, choisir le profil destinataire et utiliser **Partager dans Nuvio**, ou copier le lien privé pour une installation manuelle dans les **Plugins** de l’application adaptée. Cette carte configure le fournisseur autonome ; la carte d’adresse du service correspond au mode serveur séparé.
+5. Se connecter au même compte et au même profil dans chaque application adaptée pour récupérer les réglages synchronisés. Chaque appareil crée ensuite son propre cache à la première recherche.
 
-Le configurateur actuel doit encore être lancé sur un ordinateur ou sur un hôte Node.js choisi par le propriétaire. Aucune application Android de configuration ni édition des réglages privés depuis GitHub n’est fournie. Le manifeste de l’ancien addon serveur et celui du plugin JavaScript correspondent à deux modes d’utilisation distincts.
+Le PC sert temporairement à configurer et à partager le profil. Une fois le profil envoyé aux applications adaptées, le configurateur peut être fermé et le PC éteint : les autres appareils exécutent leurs recherches localement. Pour changer les réglages, relancer le configurateur, enregistrer puis partager le profil mis à jour. Aucune application Android de configuration ni édition des réglages privés depuis GitHub n’est fournie.
 
 ## Réglages privés et cache
 
@@ -53,6 +56,6 @@ npm test
 
 Les tests du plugin emploient des VM, des profils fictifs et des réponses HTTP simulées ; ils couvrent le cache, les filtres, le déblocage, les shims URL et l’absence de clés dans les erreurs. Les tests de liaison Nuvio simulent le PIN et les mises à jour de la seule entrée concernée. Ils ne valident pas une authentification, une synchronisation ou une lecture sur un appareil réel.
 
-Les instructions de compilation et les limites de validation natives sont dans les README des adaptations. Les trois clients ont une première construction réussie ; les derniers correctifs IMDb et de cache des résultats font l’objet d’une nouvelle passe. Le workflow Full clients construit les trois plateformes après modification de leurs sources et permet aussi un lancement manuel. Il ne remplace pas les essais sur box, téléphone et PC.
+Les instructions de compilation sont dans les README des adaptations. Les rapports de la dernière révision comptent 12 tests TV et 11 tests pour chacun des clients téléphone et Windows, tous réussis. Les paquets téléphone et Windows sont vérifiés ; l’empaquetage TV reste en cours de validation. Ces résultats ne remplacent pas les essais sur box, téléphone et PC. Le workflow Full clients construit les trois plateformes après modification de leurs sources et permet aussi un lancement manuel.
 
 Les correctifs conservent leurs références aux commits amont et leurs licences dans les dossiers correspondants. Aucune clé de signature officielle, dépendance installée, configuration locale, session, export de Paste ou cache personnel n’est inclus.

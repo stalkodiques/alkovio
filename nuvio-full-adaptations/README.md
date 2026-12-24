@@ -40,7 +40,7 @@ Chaque sous-dossier contient le correctif, la licence amont et les empreintes de
 
 Préparer les sources épinglées et appliquer les correctifs **avant** de lancer la construction. JDK 21 est nécessaire à TV ; JDK 25 à Mobile/Desktop. Dans un cache de compilation séparé, placer `jdk-21`, `jdk-25`, `android-sdk` avec Android 36 et 37.1, Build Tools 35/36/37, NDK 29.0.14206865 et CMake 3.22.1. Gradle télécharge les dépendances amont. Pour Desktop, les Build Tools C++ Visual Studio sont également nécessaires.
 
-Sur un PC de 16 Go, lancer les trois commandes successivement. Le compilateur Kotlin reçoit 4 Go par défaut (`-KotlinHeapMiB` permet de l’ajuster) ; plusieurs compilations simultanées peuvent saturer la mémoire. Des installations Java/Android existantes peuvent être fournies avec `-JavaDirectory` et `-AndroidSdkDirectory`, sans créer de liens de dossiers.
+Sur un PC de 16 Go, lancer les trois commandes successivement. Le compilateur Kotlin reçoit 4 Go par défaut (`-KotlinHeapMiB` permet de l’ajuster) ; l’empaquetage TV dispose séparément de 5 Go de heap Gradle et d’un seul worker. Plusieurs compilations simultanées peuvent saturer la mémoire. Des installations Java/Android existantes peuvent être fournies avec `-JavaDirectory` et `-AndroidSdkDirectory`, sans créer de liens de dossiers.
 
 ```powershell
 ./Prepare-WebView2.ps1 -ToolCache 'D:/cache/nuvio-full'

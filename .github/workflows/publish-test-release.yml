@@ -1,0 +1,72 @@
+name: Alkovio - Publish test release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Successful Full clients run id, from main'
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'nuvio-full-adaptations/release-request.json'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: alkovio-test-release-0.1.1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'stalkodiques/alkovio' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout release tools
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Test release validation
+        run: |
+          python -B -m unittest discover -s nuvio-full-adaptations/tests -p test_release.py
+          if ($LASTEXITCODE -ne 0) { throw 'Release validation tests failed.' }
+
+      - name: Read explicit publication request
+        id: request
+        env:
+          REQUEST_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $runId = $env:REQUEST_RUN_ID
+          } else {
+            $request = Get-Content -LiteralPath 'nuvio-full-adaptations/release-request.json' -Raw | ConvertFrom-Json
+            if ($request.version -cne '0.1.1') { throw 'Unexpected requested release version.' }
+            $runId = [string]$request.run_id
+          }
+          if ($runId -cnotmatch '^[1-9][0-9]{0,19}$') { throw 'A numeric successful Full run id is required.' }
+          "run_id=$runId" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Verify binaries and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_HOST: github.com
+          SOURCE_RUN_ID: ${{ steps.request.outputs.run_id }}
+        run: |
+          python -B ./nuvio-full-adaptations/Publish-Test-Release.py `
+            --repository $env:GITHUB_REPOSITORY --run-id $env:SOURCE_RUN_ID `
+            --output (Join-Path $env:RUNNER_TEMP 'alkovio-release-0.1.1') --publish
+          if ($LASTEXITCODE -ne 0) { throw 'Test release publication stopped. Inspect the validation error and any unpublished draft.' }
